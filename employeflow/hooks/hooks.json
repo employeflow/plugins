@@ -8,7 +8,13 @@
     ],
     "Stop": [
       { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
-                     "args": ["stop"], "timeout": 15 } ] }
+                     "args": ["stop"], "timeout": 15 },
+                   { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/done.sh",
+                     "args": [], "timeout": 10 } ] }
+    ],
+    "Notification": [
+      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/wait.sh",
+                     "args": [], "timeout": 10 } ] }
     ]
   }
 }

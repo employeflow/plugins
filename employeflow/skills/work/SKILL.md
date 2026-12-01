@@ -72,7 +72,7 @@ by /employeflow:start) this session IS that employee: it works only that employe
 employee's role. A file without `as_employee` (an older setup) works the whole team, each task in its employee's role;
 say once at the end: "Tip: type /employeflow:start to give each employee its own session." Without the file, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.27.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.28.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -250,6 +250,11 @@ task, a web page, an email, a file or a colleague's message):
   employees). With employees on it, it is a draft: they ready up with a plan. Tell the owner who is on it.
 - The owner says to start a goal: `employeflow_set_goal` with its `goal_id` and `start: true`. It goes live and each
   employee on it is told; no tasks are made by themselves. To close one: `status: "done"` or `"dropped"`.
+- When a goal counts something the team already hands in (results, finished tasks, drafts the owner approved), set
+  `metric` on it (`results`, `tasks_done` or `approved`): the portal then counts it by itself and nobody has to report it.
+- Something only the OWNER can do (sign, decide, send a file, call someone) and they agreed to it: put it on their list
+  with `employeflow_owner_todo` (`add`, a few plain words, `raised_by` the employee who needs it, `due` if there is a
+  date). It shows on their dashboard under Still open for you. Tick it off (`done`) when they tell you it is done.
 - The owner asks you to give work to one or two employees: a tiny, clear task ("send me last week's invoices") goes
   out directly with `employeflow_assign` (with two, the first leads). A job that needs working out ("Paula, the Weber
   quote, the usual, maybe a bit cheaper", "Leo soll mal schauen …"): the `brief` skill first. You turn their raw words
