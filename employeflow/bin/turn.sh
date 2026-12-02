@@ -25,11 +25,27 @@ if [ "$MODE" = start ]; then
 fi
 [ "$MODE" = stop ] || exit 0
 TP=$(val transcript_path); [ -r "$TP" ] || exit 0
+# 0.28.1: read only the transcript's end (the last 64 to 128 MB) (a turn always sits at its end; a 1 GB transcript took longer than the
+# hook may run, so nothing was sent). A turn whose start lies before that window is not reported (never guessed).
+LIM=${EF_TRANSCRIPT_WINDOW:-67108864}; case "$LIM" in ""|*[!0-9]*) LIM=67108864 ;; esac
+SZ=$(wc -c < "$TP" | tr -d ' ')
+if [ "$SZ" -gt "$LIM" ]; then
+  TMP=$(mktemp "${TMPDIR:-/tmp}/ef-turn.XXXXXX") || exit 0; trap 'rm -f "$TMP"' EXIT
+  # dd seeks (tail -c read the whole 1 GB file: 3 s); the last 1-2 windows; the first line is cut in half: dropped
+  dd if="$TP" bs="$LIM" skip=$((SZ / LIM - 1)) 2>/dev/null | sed '1d' > "$TMP" || exit 0
+  TP="$TMP"
+fi
 # the turn = everything after the last real prompt (a user line that is not a tool result and not a system line)
 N=$(grep -n '"type":"user"' "$TP" | grep -v '"tool_result"' | grep -v '"isMeta":true' | tail -n 1 | cut -d: -f1)
+# 0.28.1: a turn can also start WITHOUT a typed prompt (another session's message, a hand-in block's continuation, a
+# reminder: Claude Code writes those as isMeta lines). Then the turn starts after the previous turn's end, the line
+# Claude Code writes when a turn's Stop hooks have run, so no turn is ever counted twice or reaches back for days.
+S=$(grep -n '"subtype":"stop_hook_summary"' "$TP" | tail -n 1 | cut -d: -f1)
+if [ -n "$S" ] && { [ -z "$N" ] || [ "$S" -ge "$N" ]; }; then N=$((S + 1)); fi
 [ -n "$N" ] || exit 0
-NUMS=$(tail -n +"$N" "$TP" | awk '
-  NR == 1 { if (match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); next }
+NUMS=$(sed -n "$N,\$p" "$TP" | awk '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
+  # t0 = the first line that has a time (Claude Code writes some lines, like queue-operation, without one)
+  t0 == "" { if (match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
   /"type":"assistant"/ {
     # tools / skills / connectors: every tool call once (by its toolu id: a streamed message repeats lines), names only
     rest = $0
@@ -54,7 +70,7 @@ NUMS=$(tail -n +"$N" "$TP" | awk '
     c++
   }
   function lst(a, k, s, n) { s = ""; n = 0; for (k in a) { if (n++ >= 40) break; s = s (s == "" ? "" : ",") k ":" a[k] } return (s == "" ? "-" : s) }
-  END { if (c) printf "%s %d %d %d %d %d %s %s %s %s %s", (m == "" ? "unknown" : m), i, cw, cr, o, c, t0, t1, lst(tl), lst(sks), lst(cn) }')
+  END { if (c && t0 != "" && t1 != "") printf "%s %d %d %d %d %d %s %s %s %s %s", (m == "" ? "unknown" : m), i, cw, cr, o, c, t0, t1, lst(tl), lst(sks), lst(cn) }')
 [ -n "$NUMS" ] || exit 0
 set -- $NUMS
 send --data-urlencode "event=stop" --data-urlencode "model=$1" --data-urlencode "input=$2" --data-urlencode "cache_write=$3" \
