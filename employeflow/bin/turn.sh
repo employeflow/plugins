@@ -44,8 +44,9 @@ S=$(grep -n '"subtype":"stop_hook_summary"' "$TP" | tail -n 1 | cut -d: -f1)
 if [ -n "$S" ] && { [ -z "$N" ] || [ "$S" -ge "$N" ]; }; then N=$((S + 1)); fi
 [ -n "$N" ] || exit 0
 NUMS=$(sed -n "$N,\$p" "$TP" | awk '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
-  # t0 = the first line that has a time (Claude Code writes some lines, like queue-operation, without one)
-  t0 == "" { if (match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
+  # t0 = the turn'"'"'s first user or assistant line that has a time. 0.28.2: never one of the app'"'"'s bookkeeping lines
+  # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
+  t0 == "" { if ($0 ~ /"type":"(user|assistant)"/ && match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
   /"type":"assistant"/ {
     # tools / skills / connectors: every tool call once (by its toolu id: a streamed message repeats lines), names only
     rest = $0
