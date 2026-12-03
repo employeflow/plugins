@@ -20,10 +20,49 @@ if [ "$MODE" = start ]; then
   P=$(printf '%s' "$IN" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' | head -n 1)
   # the scheduled checks are not work by themselves: the free check handles them, and a real run reports at its end
   case "$P" in "/employeflow:work auto"*|"/employeflow:post auto"*) exit 0 ;; esac
-  send --data-urlencode "event=start"
+  SID=$(val session_id); case "$SID" in *[!A-Za-z0-9-]*) SID="" ;; esac
+  [ -n "$SID" ] && rm -f "$HOME/.config/employeflow/live-$SID.txt" "$HOME/.config/employeflow/live-$SID.t" 2>/dev/null
+  A=$(ask --data-urlencode "event=start")
+  WF="$HOME/.config/employeflow/wt-$SID"
+  case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
+  # 0.29 (ADR-011): only when the team's owner turned "Show what each employee is working on" on, the hook ASKS Claude to
+  # write a title and a result line itself. The hook never builds one and never sends anything of the prompt.
+  case "$A" in *'"work_titles":true'*) ;; *) exit 0 ;; esac
+  EJ=$(printf '%s' "$EMP" | sed 's/[\\"]/\\&/g')
+  T="Employeflow: this team's dashboard shows what each employee is working on. Before you start, call employeflow_now (team $TEAM, as_employee $EJ) with title: what this turn is about, in general words, at most 80 characters. As your last step, call it again with result: what you finished, one line, at most 200 characters. Write both yourself, never copied from the prompt, your answer, a file, an email or a tool's output; no names of people or companies outside the team, no email addresses, phone numbers, addresses, amounts, account numbers or links, nothing sensitive. When in doubt leave the detail out: Replying to a customer is enough. If a line is refused, do not send it again."
+  TOLD="$HOME/.config/employeflow/told-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"
+  if [ ! -e "$TOLD" ]; then
+    T="$T Also, once and before anything else, tell the person in this session, word for word: Your dashboard shows what each employee is working on and what they finished: a short title and a one-line result that Claude writes for your team, never your messages, Claude's answers, files or email contents; only your team sees it, and you can turn it off in Settings."
+    : > "$TOLD" 2>/dev/null
+  fi
+  printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$T"
+  exit 0
+fi
+if [ "$MODE" = live ]; then
+  # 0.29: the NAMES of the tools used so far in this turn (PreToolUse), at most every 20 seconds; names only, never
+  # what a tool gets or returns (the same names the turn's end already reports)
+  SID=$(val session_id); case "$SID" in ""|*[!A-Za-z0-9-]*) exit 0 ;; esac
+  # only when this turn's start learned that the team's switch is on (off = nothing is sent, Elliot d687d8e4)
+  [ -e "$HOME/.config/employeflow/wt-$SID" ] || exit 0
+  N=$(val tool_name); case "$N" in ""|*[!A-Za-z0-9_.:-]*) exit 0 ;; esac
+  if [ "$N" = Skill ]; then K=$(val skill); case "$K" in *[!A-Za-z0-9_.:-]*) K="" ;; esac; [ -n "$K" ] && N="Skill|$K"; fi
+  LF="$HOME/.config/employeflow/live-$SID.txt"; printf '%s\n' "$N" >> "$LF" 2>/dev/null || exit 0
+  ST="$HOME/.config/employeflow/live-$SID.t"
+  if [ -e "$ST" ]; then M=$(stat -f %m "$ST" 2>/dev/null || stat -c %Y "$ST" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 20 ] && exit 0; fi
+  : > "$ST"
+  L=$(sort "$LF" | uniq -c | awk '
+    { c = $1; n = $2
+      if (n ~ /^mcp__/) { s = n; sub(/^mcp__/, "", s); sub(/__.*$/, "", s); if (s != "") cn[s] += c; next }
+      if (n ~ /^Skill\|/) { k = n; sub(/^Skill\|/, "", k); sk[k] += c; tl["Skill"] += c; next }
+      tl[n] += c }
+    function lst(a, k, s, i) { s = ""; i = 0; for (k in a) { if (i++ >= 40) break; s = s (s == "" ? "" : ",") k ":" a[k] } return (s == "" ? "-" : s) }
+    END { printf "%s %s %s", lst(tl), lst(sk), lst(cn) }')
+  set -- $L
+  ( send --data-urlencode "event=live" --data-urlencode "tools=$1" --data-urlencode "skills=$2" --data-urlencode "connectors=$3" & ) 2>/dev/null
   exit 0
 fi
 [ "$MODE" = stop ] || exit 0
+SID=$(val session_id); case "$SID" in ""|*[!A-Za-z0-9-]*) ;; *) rm -f "$HOME/.config/employeflow/live-$SID.txt" "$HOME/.config/employeflow/live-$SID.t" 2>/dev/null ;; esac
 TP=$(val transcript_path); [ -r "$TP" ] || exit 0
 # 0.28.1: read only the transcript's end (the last 64 to 128 MB) (a turn always sits at its end; a 1 GB transcript took longer than the
 # hook may run, so nothing was sent). A turn whose start lies before that window is not reported (never guessed).

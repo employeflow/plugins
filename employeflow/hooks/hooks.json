@@ -6,6 +6,10 @@
                    { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
                      "args": ["start"], "timeout": 10 } ] }
     ],
+    "PreToolUse": [
+      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
+                     "args": ["live"], "timeout": 5 } ] }
+    ],
     "Stop": [
       { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
                      "args": ["stop"], "timeout": 15 },

@@ -32,6 +32,23 @@ who() {
 }
 ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
 VER=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
+# 0.29 (ADR-011): this computer = a random install id, made once here, plus the system kind. Never the computer's name,
+# the user name, an address or a serial number. The owner can give the computer a name in the dashboard.
+devinfo() {
+  CF="$HOME/.config/employeflow"; IF="$CF/install-id"; IID=""; OS=""
+  if [ ! -s "$IF" ]; then mkdir -p "$CF" 2>/dev/null && ( umask 077; od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' > "$IF" ); fi
+  IID=$(head -c 16 "$IF" 2>/dev/null)
+  case "$IID" in *[!0-9a-f]*) IID="" ;; esac; [ ${#IID} -eq 16 ] || IID=""
+  case "$(uname -s 2>/dev/null)" in Darwin) OS=Mac ;; Linux) OS=Linux ;; MINGW*|MSYS*|CYGWIN*|Windows*) OS=Windows ;; *) OS="" ;; esac
+  [ -n "$IID" ] && [ -n "$OS" ] || { IID=""; OS=""; }
+}
 send() {   # the key goes to curl on stdin, never on its command line; the answer is not needed
-  printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 8 -o /dev/null -H @- --data-urlencode "as_employee=$EMP" --data-urlencode "v=$VER" "$@" "$URL?turn=1" 2>/dev/null
+  devinfo
+  printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 8 -o /dev/null -H @- --data-urlencode "as_employee=$EMP" --data-urlencode "v=$VER" \
+    ${IID:+--data-urlencode "iid=$IID"} ${OS:+--data-urlencode "os=$OS"} "$@" "$URL?turn=1" 2>/dev/null
+}
+ask() {    # the same, but prints the portal's answer (0.29: the start of a turn learns whether work titles are on)
+  devinfo
+  printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 8 -H @- --data-urlencode "as_employee=$EMP" --data-urlencode "v=$VER" \
+    ${IID:+--data-urlencode "iid=$IID"} ${OS:+--data-urlencode "os=$OS"} "$@" "$URL?turn=1" 2>/dev/null
 }
