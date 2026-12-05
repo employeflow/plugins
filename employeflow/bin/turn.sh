@@ -8,6 +8,9 @@
 #         the turn that just ended: the model, token counts, how many model calls, and when it began and ended.
 #         0.28 (Malte 30 Nov: "record tools, skills, modules per turn"): also the NAMES of the tools, skills and
 #         connectors the turn used, with how often: names and counts only, never an input or an output.
+#         0.30 (Malte 5 Dec: "work saves itself"): ONLY while the team's work titles are on (this session's wt flag),
+#         also the NAMES of the files this turn wrote or edited INSIDE the employee's folder (relative paths, at most 10, at most 80 characters each;
+#         hidden files, NOTES.md and CLAUDE.md left out). Names only, never a file's content.
 # It uses the same count-only key as the free check. Any doubt (no folder file or seat, no key, no answer): it does nothing.
 # It never blocks or changes anything: it always exits 0 and prints nothing.
 MODE="$1"
@@ -30,9 +33,10 @@ if [ "$MODE" = start ]; then
   case "$A" in *'"work_titles":true'*) ;; *) exit 0 ;; esac
   EJ=$(printf '%s' "$EMP" | sed 's/[\\"]/\\&/g')
   T="Employeflow: this team's dashboard shows what each employee is working on. Before you start, call employeflow_now (team $TEAM, as_employee $EJ) with title: what this turn is about, in general words, at most 80 characters. As your last step, call it again with result: what you finished, one line, at most 200 characters. Write both yourself, never copied from the prompt, your answer, a file, an email or a tool's output; no names of people or companies outside the team, no email addresses, phone numbers, addresses, amounts, account numbers or links, nothing sensitive. When in doubt leave the detail out: Replying to a customer is enough. If a line is refused, do not send it again."
-  TOLD="$HOME/.config/employeflow/told-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"
+  # 0.30 (Watson d1469cde): the sentence now names file names, so every session shows it once again (a new marker)
+  TOLD="$HOME/.config/employeflow/told030-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"
   if [ ! -e "$TOLD" ]; then
-    T="$T Also, once and before anything else, tell the person in this session, word for word: Your dashboard shows what each employee is working on and what they finished: a short title and a one-line result that Claude writes for your team, never your messages, Claude's answers, files or email contents; only your team sees it, and you can turn it off in Settings."
+    T="$T Also, once and before anything else, tell the person in this session, word for word: Your dashboard shows what each employee is working on and what they finished: a short title, a one-line result and the names of the files it saved, which Claude writes for your team, never your messages, Claude's answers, the contents of files or emails; only your team sees it, and you can turn it off in Settings."
     : > "$TOLD" 2>/dev/null
   fi
   printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$T"
@@ -82,7 +86,8 @@ N=$(grep -n '"type":"user"' "$TP" | grep -v '"tool_result"' | grep -v '"isMeta":
 S=$(grep -n '"subtype":"stop_hook_summary"' "$TP" | tail -n 1 | cut -d: -f1)
 if [ -n "$S" ] && { [ -z "$N" ] || [ "$S" -ge "$N" ]; }; then N=$((S + 1)); fi
 [ -n "$N" ] || exit 0
-NUMS=$(sed -n "$N,\$p" "$TP" | awk '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
+CWD=$(val cwd); case "$CWD" in /*) ;; *) CWD="" ;; esac
+NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
   # t0 = the turn'"'"'s first user or assistant line that has a time. 0.28.2: never one of the app'"'"'s bookkeeping lines
   # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
   t0 == "" { if ($0 ~ /"type":"(user|assistant)"/ && match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
@@ -96,6 +101,12 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk '   # sed, not tail -n +N: BSD tail is slow o
       if (tid == "" || nm == "" || tseen[tid]++) continue
       if (nm ~ /^mcp__/) { sv = nm; sub(/^mcp__/, "", sv); sub(/__.*$/, "", sv); if (sv != "") cn[sv]++; continue }
       tl[nm]++
+      # 0.30: a file this turn wrote or edited, inside the employee folder, by name only
+      if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && cwd != "" && match(rest, /^,"input":[{]"(file_path|notebook_path)":"[^"\\]*"/)) {
+        fp = substr(rest, RSTART, RLENGTH); sub(/^.*_path":"/, "", fp); sub(/"$/, "", fp)
+        if (index(fp, cwd "/") == 1) { r = substr(fp, length(cwd) + 2)
+          if (r != "" && r !~ /(^|\/)\./ && r !~ /(^|\/)(NOTES|CLAUDE)\.md$/ && length(r) <= 80 && fn < 10 && !fseen[r]++) {
+            gsub(/%/, "%25", r); gsub(/ /, "%20", r); gsub(/\|/, "%7C", r); fl = fl (fl == "" ? "" : "|") r; fn++ } } }
       if (nm == "Skill" && match(rest, /^,"input":[{]"skill":"[A-Za-z0-9_.:-]*"/)) {
         sk = substr(rest, RSTART, RLENGTH); sub(/^.*"skill":"/, "", sk); sub(/"$/, "", sk); if (sk != "") sks[sk]++ }
     }
@@ -110,10 +121,12 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk '   # sed, not tail -n +N: BSD tail is slow o
     c++
   }
   function lst(a, k, s, n) { s = ""; n = 0; for (k in a) { if (n++ >= 40) break; s = s (s == "" ? "" : ",") k ":" a[k] } return (s == "" ? "-" : s) }
-  END { if (c && t0 != "" && t1 != "") printf "%s %d %d %d %d %d %s %s %s %s %s", (m == "" ? "unknown" : m), i, cw, cr, o, c, t0, t1, lst(tl), lst(sks), lst(cn) }')
+  END { if (c && t0 != "" && t1 != "") printf "%s %d %d %d %d %d %s %s %s %s %s %s", (m == "" ? "unknown" : m), i, cw, cr, o, c, t0, t1, lst(tl), lst(sks), lst(cn), (fl == "" ? "-" : fl) }')
 [ -n "$NUMS" ] || exit 0
 set -- $NUMS
+# 0.30: file names travel only while work titles are on for this session (the flag the turn's start left)
+FILES="${12}"; { [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/wt-$SID" ]; } || FILES="-"
 send --data-urlencode "event=stop" --data-urlencode "model=$1" --data-urlencode "input=$2" --data-urlencode "cache_write=$3" \
   --data-urlencode "cache_read=$4" --data-urlencode "output=$5" --data-urlencode "calls=$6" --data-urlencode "t0=$7" --data-urlencode "t1=$8" \
-  --data-urlencode "tools=$9" --data-urlencode "skills=${10}" --data-urlencode "connectors=${11}"
+  --data-urlencode "tools=$9" --data-urlencode "skills=${10}" --data-urlencode "connectors=${11}" --data-urlencode "files=$FILES"
 exit 0
