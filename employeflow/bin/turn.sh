@@ -28,9 +28,22 @@ if [ "$MODE" = start ]; then
   A=$(ask --data-urlencode "event=start")
   WF="$HOME/.config/employeflow/wt-$SID"
   case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
+  # 0.31 (Malte 5 Dec: "/employeflow:work to update doesn't work"): the portal compares THIS plugin's real version (VER,
+  # from plugin.json) with the newest; when older, Claude is asked to offer /employeflow:update, once a day per computer.
+  U=""
+  case "$A" in *'"update":true'*)
+    LATEST=$(printf '%s' "$A" | sed -n 's/.*"latest":"\([0-9][0-9.]*\)".*/\1/p' | head -n 1)
+    UM="$HOME/.config/employeflow/upd-$(date +%Y%m%d)"
+    if [ ! -e "$UM" ]; then
+      U="Employeflow: a newer Employeflow plugin is available (installed $VER, newest $LATEST). Before anything else, tell the person in one line and offer to update it now with /employeflow:update; change nothing without their yes."
+      : > "$UM" 2>/dev/null
+    fi ;;
+  esac
   # 0.29 (ADR-011): only when the team's owner turned "Show what each employee is working on" on, the hook ASKS Claude to
   # write a title and a result line itself. The hook never builds one and never sends anything of the prompt.
-  case "$A" in *'"work_titles":true'*) ;; *) exit 0 ;; esac
+  case "$A" in *'"work_titles":true'*) ;; *)
+    [ -n "$U" ] && printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$U"
+    exit 0 ;; esac
   EJ=$(printf '%s' "$EMP" | sed 's/[\\"]/\\&/g')
   T="Employeflow: this team's dashboard shows what each employee is working on. Before you start, call employeflow_now (team $TEAM, as_employee $EJ) with title: what this turn is about, in general words, at most 80 characters. As your last step, call it again with result: what you finished, one line, at most 200 characters. Write both yourself, never copied from the prompt, your answer, a file, an email or a tool's output; no names of people or companies outside the team, no email addresses, phone numbers, addresses, amounts, account numbers or links, nothing sensitive. When in doubt leave the detail out: Replying to a customer is enough. If a line is refused, do not send it again."
   # 0.30 (Watson d1469cde): the sentence now names file names, so every session shows it once again (a new marker)
@@ -39,6 +52,7 @@ if [ "$MODE" = start ]; then
     T="$T Also, once and before anything else, tell the person in this session, word for word: Your dashboard shows what each employee is working on and what they finished: a short title, a one-line result and the names of the files it saved, which Claude writes for your team, never your messages, Claude's answers, the contents of files or emails; only your team sees it, and you can turn it off in Settings."
     : > "$TOLD" 2>/dev/null
   fi
+  [ -n "$U" ] && T="$U $T"
   printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$T"
   exit 0
 fi

@@ -26,7 +26,7 @@ QS="peek=1"; [ -n "$VER" ] && QS="peek=1&v=$VER"
 # nothing waiting: stop the run, and say it if a newer plugin is ready (the steps come from the portal's answer)
 idle() {
   case "$1" in *'"update":true'*)
-    block "Employeflow: nothing waiting. A newer Employeflow plugin is ready: open a Code session, type /employeflow:work and say yes when Claude offers the update, then restart the Claude app." ;;
+    block "Employeflow: nothing waiting. A newer Employeflow plugin is ready: in a Code session type /employeflow:update, then restart the Claude app." ;;
   esac
   block "Employeflow: all quiet, nothing new. (This is the free check; nothing is wrong.)"
 }

@@ -183,10 +183,10 @@ They use your own Gmail, Google Drive and Google Calendar connectors when you ha
 - The 15-minute check runs inside the employee's session. It stops when you quit the Claude app (and after 7 days):
   type `/employeflow:work` in that session to start it again.
 - **Updates.** The Claude app does not fetch a newer version of this plugin by itself. When one exists, your portal's
-  status line and the automatic check say so. To update: open a Code session, type `/employeflow:work` and say yes when
-  Claude offers the update (it runs `claude plugin marketplace update employeflow`, then
-  `claude plugin update employeflow@employeflow`), then restart the Claude app. Removing and adding the plugin again is
-  not enough: the app keeps the old copy.
+  status line and your employees' sessions say so (once a day). To update, type `/employeflow:update` in any Code session:
+  it shows the version you have, asks you once, and only on your yes runs `claude plugin marketplace update employeflow`,
+  then `claude plugin update employeflow@employeflow`. Then restart the Claude app. (On a plugin older than 0.31, which doesn't have this command yet, ask Claude to run those two commands for you.) If Employeflow asks you to sign in after the
+  update, type `/mcp`, choose employeflow, then Authenticate. Removing and adding the plugin again is not needed.
 - To sign out: type `/mcp`, choose **employeflow**, then **Clear authentication**.
 
 ## If something doesn't work

@@ -72,7 +72,7 @@ by /employeflow:start) this session IS that employee: it works only that employe
 employee's role. A file without `as_employee` (an older setup) works the whole team, each task in its employee's role;
 say once at the end: "Tip: type /employeflow:start to give each employee its own session." Without the file, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.30.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.31.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -157,7 +157,8 @@ waiting, don't ask again.
 1. Call `employeflow_my_work`. If that tool isn't available, or it answers that you must sign in (again), say in
    one line: "Employeflow isn't signed in: type /mcp, choose employeflow, then Authenticate, and sign in with your
    Employeflow account." and stop. If it says to name the team, say "Type /employeflow:start to pick your team." and stop.
-   If its answer starts with UPDATE, do what it says about the update (ask before changing anything), then go on.
+   If its answer starts with UPDATE, stop there first: tell the person in one line that a newer Employeflow plugin is
+   available and offer /employeflow:update (change nothing without their yes). Then go on with the work.
    Don't try other tools or workarounds. If it says nothing is waiting, or the team is paused, say so in one
    line and stop.
 2. **A TASK for the Boss** (the team lead, "Boss" in the list): the owner wants the Boss to plan it and hand
