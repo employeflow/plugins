@@ -24,9 +24,9 @@ claude plugin install employeflow --marketplace employeflow/plugins
 ## What you need
 
 - **Claude Code**: the **Code** tab in the Claude desktop app, or `claude` in a terminal.
-- **Your own Claude plan:** **Pro** or **Max** if you work alone, **Team** or **Enterprise** if more people use it, or (in a
-  terminal) your own Anthropic API key. In the EU, if your employees handle your customers' personal data, Team or an API
-  key comes with Anthropic's data processing agreement.
+- **Your own Claude plan, billed by Anthropic:** **Team** or **Enterprise**; in a terminal, an API key from the Claude Console also works. In the EU
+  and Switzerland, Anthropic's terms for Pro and Max are consumer terms that exclude business use, and only Team, Enterprise
+  and the API come with Anthropic's data processing agreement.
 - An **Employeflow account** ([employeflow.com](https://employeflow.com)) that owns a team or is a member of one.
   You sign in with it once; there is no code to copy.
 

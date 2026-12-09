@@ -17,7 +17,7 @@ step 7 (the key file is normally there already), and then:
   `"post_office_ready": true` or the team has a session titled "Post office"; finish with one line "<employee> is ready."
 - the post office (`"post_office": true`): its `CronCreate` as in the `post` skill's "Setting it up" without asking
   again when the file says `"every_minute": true` (the owner said yes during the setup); run the `post` skill once;
-  finish with one line "Post office is delivering: new work reaches your employees within about 15 seconds while the
+  finish with one line "Post office is delivering: new work reaches your employees within about a minute while the
   Claude app is open. It stops when the app quits or after 7 days; type /employeflow:post here to start it again."
 
 One session = one employee. Each employee of the team gets its own session in the Claude app, named after them and
@@ -32,7 +32,8 @@ token or file content in your messages.
      /employeflow:start again." Stop. (Claude cannot start the sign-in itself. Don't send the user to the app's
      Settings page for this: a sign-in started there waits for whichever session is open in the window and can look
      disconnected, measured 3 Nov 2026.)
-   - "No team on this account yet": this session makes the team with the owner, and becomes its Boss. Ask in one
+   - "No team on this account yet": this session makes the team with the owner, and becomes its Boss. First, once,
+     show "What Employeflow is" (below) as its own message, in the owner's language. Then ask in one
      message: "You don't have a team yet, so I'll make it right here. What's your company called, and what does it do,
      in one sentence?" Repeat their answer in one line; on their yes call `employeflow_create_team` (`name`, `about`).
      If it fails, say its sentence in plain words and stop. Otherwise skip steps 2 to 4: this session is the new
@@ -55,7 +56,7 @@ token or file content in your messages.
    `group` = the team name: an employee whose name is the title of one of those sessions already has a session; mark
    it "has a session" (and the post office, if a session is titled "Post office"). Ask which one this session is. If
    the user picks one that has a session, say so and ask again (open that session to work with them).
-   **Post office chosen:** do steps 5–7 with the folder `~/Employeflow/<team>/Post office/`, the file
+   **Post office chosen:** first show "The Post office in three lines" (below) once; then do steps 5–7 with the folder `~/Employeflow/<team>/Post office/`, the file
    `{ "team": "<team_id>", "team_name": "<team>", "post_office": true }` and the session name "Post office"; then
    follow "Setting it up" in the `post` skill, run the `post` skill once, finish with "Done. This is your team's
    post office: new tasks and messages reach your employees' sessions within a minute while the Claude app is
@@ -88,44 +89,56 @@ token or file content in your messages.
    create it with `create_group` (the team's name). Move this session into it with `move_sessions`
    (`session_ids` ["self"]). If the app has none of these tools, skip this step and say so in one line at the end.
 6a. **Build the team with the owner** (only in the Boss's session, the one marked "leads": when the team has nobody
-   but the Boss yet, or when the owner asks for more people). Keep it to two short messages:
+   but the Boss yet, or when the owner asks for more people). If "What Employeflow is" (below) wasn't shown in this
+   session yet, show it first, once. Then three short messages, in this order, each waiting for the owner's answer;
+   never hire before the secrecy question is answered (it decides what may reach Employeflow):
    1. **Look at the owner's tools first.** Check which of the owner's tools this Claude can use right now, from your
       own tools: Gmail (read and draft email), Google Drive, Google Calendar, Notion, Slack, and any other connector.
-      Only call a tool connected when you can really use it now; never guess.
-   2. **Propose the team.** First, once, in the same message: "Fällt dein Betrieb unter eine Schweigepflicht? Zum Beispiel: Arzt-, Zahnarzt- oder Tierarztpraxis, Apotheke, Therapie oder Heilpraktiker, Anwalts- oder Notarkanzlei, Steuerberatung oder Wirtschaftsprüfung, Beratungsstelle." /
+      A tool counts as connected ONLY when one of its tools is in your own tool list right now and you could call it;
+      never guess, never count a tool because another session or the dashboard has it. Keep that list for step 2c.
+   2a. **Professional secrecy, alone.** Send only this question, as its own message, and wait for the answer: "Fällt dein Betrieb unter eine Schweigepflicht? Zum Beispiel: Arzt-, Zahnarzt- oder Tierarztpraxis, Apotheke, Therapie oder Heilpraktiker, Anwalts- oder Notarkanzlei, Steuerberatung oder Wirtschaftsprüfung, Beratungsstelle." /
       "Is your business bound by professional secrecy? For example: a medical, dental or veterinary practice, a pharmacy, therapy or alternative practitioner, a law or notary office, tax advice or auditing, a counselling service." Write `Schweigepflicht: ja` or `Schweigepflicht: nein` to `firma.md` in
       the team folder (create it if missing), and record it for the team with `employeflow_secrecy` (`answer` ja or nein,
       `owner_words` = their answer, quoted): with ja, the portal itself then lets only SEO, Social Media and Ads be hired. If yes, propose only SEO, Social Media and Ads employees and say why in one
-      line (the work skill's "Professional secrecy"). Then ask once: "What eats the most time in your business every week?" From that answer and
+      line (the work skill's "Professional secrecy"). No answer yet = no proposal and no hire: ask again in one line.
+   2b. **What eats time.** Only after the secrecy answer is recorded, ask once, as its own message: "What eats the
+      most time in your business every week?" and wait.
+   2c. **Propose the team.** From that answer and
       what the company does, propose 2 to 5 employees, one line each: a human first name · a job title · what they do
-      for the owner, in one sentence · the tools that job uses, each marked ✓ connected or "missing". If one of them is
+      for the owner, in one sentence · the tools that job uses, each marked "✓" ONLY if it is in your step-1 list,
+      otherwise "not connected yet". If one of them is
       exactly a ready-made role (`employeflow_roles`: for example ads → Ads Manager, customer emails → Customer
       Service), mark that line "ready-made" once, and hire it the `hire` skill's way; never add a role the owner
       didn't ask for. Say truthfully
       what they do: they prepare, and anything that would go out waits for the owner's yes, then the owner sends or
       posts it themselves. For example: "Lena · Inbox · drafts the answers to your customer emails; each one waits for
-      your yes, then you press Send in Gmail · Gmail ✓". Every employee works with all the tools the owner connected;
-      don't pick tools per person. Add one line: "Everyone works with all your connected tools and starts at 'Shows you
-      first': they prepare, you send or post. Paying and deleting always ask you first. After 20 good results I'll offer
+      your yes, then you press Send in Gmail · Gmail: not connected yet". Every employee works with all the tools the
+      owner connected; don't pick tools per person. Add one line, naming the tools from step 1 (or, with none: "No tools
+      are connected yet; I'll show you how below."): "Everyone works with the tools you've connected (<names>) and
+      starts at 'Shows you first': they prepare, you send or post. Paying and deleting always ask you first. After 20 good results I'll offer
       you more freedom for that person. If you'd rather lock someone to fewer tools, just tell me." Then ask:
       "Shall I hire them and give each one their own session? Change any name or job, or leave someone out."
    3. **Hire on their yes**, with their changes: call `employeflow_add_employee` once per employee (`name`, `role`,
       `job`; leave `tools` out: they get every tool the team has. Pass `tools` only if the owner asked to lock that
       person to some tools. Leave `level` out unless the owner chose one: the default is "Shows you first"). If one
-      fails, say its sentence and go on with the others.
+      fails, say its sentence and go on with the others. After hiring, one line on skills, truthfully: for a
+      ready-made role, "<name> comes with the <role> job skill."; for the others, "<names> start without a job skill:
+      they work from their job description." Then once: "You can give more skills anytime on your dashboard at
+      employeflow.com, under Skills library." Never say "None given yet" without saying where skills are given.
    4. **Missing tools:** for each tool that is missing, one line: "To connect <tool>: in the Claude app, Settings →
       Connectors → <tool> → Connect. Your employees can use it from their next task." Only say that for a tool that
       has a connector there (Google Calendar, Google Drive, Gmail, Notion, Slack and the like). For one that may have
       none (for example Instagram), say instead: "There's no ready connector for <tool> in Claude yet: <name> prepares
       the work and you post it yourself."
-   5. Go on at step 6b. The owner's yes in step 2 counts there: don't ask a second time.
+   5. Go on at step 6b. The owner's yes in step 2c counts there: don't ask a second time.
 6b. **The rest of the team, by itself** (only when this session is the team lead, the one marked "leads" in
    `employeflow_my_teams`; on a team where nobody is marked "leads", in the first session of the team, when no other
    session has the team's name as its group yet). Call `list_sessions` with `group` = the team name. Every employee of the team with no
    session titled with their name, and the post office if no session is titled "Post office", is missing. If none
-   is missing, skip this step. Otherwise (unless the owner just said yes in step 6a) ask once: "Set up the others too: <names> and the Post office? Each gets its
-   own session, named and filed under <team>, and the Post office brings them new work within a minute while the
-   Claude app is open." Only on yes, for each one that is missing:
+   is missing, skip this step. Before setting it up, show "The Post office in three lines" (below) once, unless this session showed it already.
+   Otherwise (unless the owner just said yes in step 6a) ask once: "Set up
+   the others too: <names> and the Post office? Each gets its own session, named and filed under <team>." Only on
+   yes, for each one that is missing:
    1. Make its folder as in step 5 (the post office: `~/Employeflow/<team>/Post office/`) and write its
       `.employeflow.json` there with full paths: an employee `{ "team": "<team_id>", "team_name": "<team>",
       "as_employee": "<name>", "post_office_ready": true }`, the post office `{ "team": "<team_id>", "team_name":
@@ -143,7 +156,10 @@ token or file content in your messages.
    only goes into a private file; don't repeat it in your messages): `umask 077; mkdir -p ~/.config/employeflow &&
    printf '%s' '<peek_key>' > ~/.config/employeflow/peek-<team_id>.key`. One key serves every employee of the team, so
    never ask for a new one when the file is there. If this fails, go on: checks then just cost a short Claude turn.
-8. **Do what's waiting.** Run the `work` skill once now (same steps as /employeflow:work), for this employee only.
+8. **Do what's waiting.** First show this one line, word for word, as information only (don't ask, don't wait, never
+   block: the plan is the owner's own contract with Anthropic): "Employeflow runs on your company's own Claude. For
+   business use, Anthropic expects Team, Enterprise or an API key; in the EU and Switzerland, Pro and Max are for
+   personal use only." Then run the `work` skill once now (same steps as /employeflow:work), for this employee only.
    The folder move only takes effect after this turn, so pass `team` and `as_employee` from step 5 yourself on every
    Employeflow call, and write the employee's notes and results with full paths inside
    `~/Employeflow/<team>/<employee>/`.
@@ -159,6 +175,40 @@ token or file content in your messages.
     done here, and results appear in your portal's Results." and "For another employee, open a new Code session and
     type /employeflow:start." If the team has no post office yet, add: "Tip: one more session as Post office brings
     every new task and message here within a minute."
+
+## What Employeflow is
+
+Shown once to a new owner, as its own message, before anything else, word for word in the owner's language
+(Watson 04fd871c):
+
+EN:
+1. Employeflow turns Claude Code into a small team: each session is one AI employee with its own job, and one of them is the Boss, who hands out the work.
+2. Your dashboard at employeflow.com is the office: there you give tasks, chat with the team and see every result.
+3. The employees prepare the work. By default, they ask you before anything is sent, and you decide how far each one may go on its own.
+4. Every result lands in your dashboard, together with the tokens each employee used, on your own Claude plan or API key.
+5. Skills are written playbooks for a job; each employee follows the ones it has.
+
+DE (Du):
+1. Employeflow macht aus Claude Code ein kleines Team: Jede Sitzung ist ein KI-Mitarbeiter mit eigener Aufgabe, und einer davon ist der Boss, der die Arbeit verteilt.
+2. Dein Dashboard auf employeflow.com ist das Büro: Dort gibst du Aufgaben, schreibst mit dem Team und siehst jedes Ergebnis.
+3. Die Mitarbeiter bereiten die Arbeit vor. Standardmäßig fragen sie dich, bevor etwas verschickt wird, und du legst fest, wie weit jeder allein gehen darf.
+4. Jedes Ergebnis landet in deinem Dashboard, zusammen mit den Tokens, die jeder Mitarbeiter verbraucht hat, auf deinem eigenen Claude-Plan oder API-Key.
+5. Skills sind schriftliche Anleitungen für einen Job; jeder Mitarbeiter folgt denen, die er hat.
+
+## The Post office in three lines
+
+Shown once before the Post office is set up (step 6b) and when it is chosen in step 4, word for word in the owner's
+language (Watson 04fd871c):
+
+EN:
+1. The Post office is one extra session that brings new tasks, chat messages and colleagues' questions from your dashboard into the right employee's session within about a minute. It does no work itself.
+2. It only runs while the Claude app is open on this computer, and its check also stops after 7 days: type /employeflow:post in the Post office session to start it again.
+3. When it's off, nothing is lost: the work waits in your dashboard. Type /employeflow:work in an employee's session, or just write to that employee, and it picks up what's waiting.
+
+DE (Du):
+1. Das „Post office“ ist eine zusätzliche Sitzung: Es bringt neue Aufgaben, Chat-Nachrichten und Fragen von Kollegen aus deinem Dashboard innerhalb von etwa einer Minute in die Sitzung des richtigen Mitarbeiters. Selbst arbeitet es nicht.
+2. Es läuft nur, solange die Claude-App auf diesem Computer offen ist, und seine Prüfung endet außerdem nach 7 Tagen: Tippe /employeflow:post in der Sitzung „Post office“, um es neu zu starten.
+3. Ist es aus, geht nichts verloren: Die Arbeit wartet in deinem Dashboard. Tippe /employeflow:work in der Sitzung eines Mitarbeiters oder schreib ihm einfach, dann holt er sich, was wartet.
 
 ## Never
 - Never make this session work for more than one employee (or both an employee and the post office), and never for
