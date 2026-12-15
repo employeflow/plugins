@@ -11,6 +11,9 @@
 #         0.30 (Malte 5 Dec: "work saves itself"): ONLY while the team's work titles are on (this session's wt flag),
 #         also the NAMES of the files this turn wrote or edited INSIDE the employee's folder (relative paths, at most 10, at most 80 characters each;
 #         hidden files, NOTES.md and CLAUDE.md left out). Names only, never a file's content.
+#         0.31.3 (Malte 15 Dec: "I can see if he uses it"): ONLY for a team whose portal says so at the turn's start (sk_fp in
+#         its answer; this session's sk flag), a skill FILE the turn opened in the employee's own skills folder counts like
+#         a skill opened by name: its name and how often, never its text.
 # It uses the same count-only key as the free check. Any doubt (no folder file or seat, no key, no answer): it does nothing.
 # It never blocks or changes anything: it always exits 0 and prints nothing.
 MODE="$1"
@@ -28,6 +31,24 @@ if [ "$MODE" = start ]; then
   A=$(ask --data-urlencode "event=start")
   WF="$HOME/.config/employeflow/wt-$SID"
   case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
+  # 0.31.3: the employee's skills from the dashboard. The portal sends a fingerprint and the folder (never a skill's text);
+  # when the folder's own fingerprint differs, Claude is asked to fetch them, otherwise where its list is.
+  K=""; SF="$HOME/.config/employeflow/sk-$SID"; [ -n "$SID" ] && rm -f "$SF" 2>/dev/null
+  KFP=$(printf '%s' "$A" | sed -n 's/.*"sk_fp":"\([0-9a-f]\{16\}\)".*/\1/p' | head -n 1)
+  if [ -n "$KFP" ]; then
+    C0=$(val cwd)
+    if [ -n "$C0" ] && [ -r "$C0/.employeflow.json" ]; then KD="$C0"; KS="this folder"
+    else KR=$(printf '%s' "$A" | sed -n 's/.*"sk_dir":"\([^"\\]*\)".*/\1/p' | head -n 1)
+      case "$KR" in ""|/*|*..*) KD="" ;; *) KD="$HOME/Employeflow/$KR"; KS="~/Employeflow/$KR" ;; esac
+    fi
+    if [ -n "$KD" ]; then
+      [ -n "$SID" ] && : > "$SF" 2>/dev/null
+      EK=$(printf '%s' "$EMP" | sed 's/[\\"]/\\&/g')
+      HFP=$(sed -n 's/.*"fp"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' "$KD/skills/.employeflow-skills.json" 2>/dev/null | head -n 1)
+      if [ "$HFP" = "$KFP" ]; then K="Employeflow: your skills from the dashboard are listed in $KS/skills/INDEX.md. Read it before a task if you have not read it in this conversation, and use the ones that fit."
+      else K="Employeflow: the owner changed your skills in the dashboard. Before the work, call employeflow_my_skills (team $TEAM, as_employee $EK) and do what it says; the files go into $KS/skills/, never into a project folder. Then read skills/INDEX.md there and use the ones that fit."; fi
+    fi
+  fi
   # 0.31 (Malte 5 Dec: "/employeflow:work to update doesn't work"): the portal compares THIS plugin's real version (VER,
   # from plugin.json) with the newest; when older, Claude is asked to offer /employeflow:update, once a day per computer.
   U=""
@@ -42,6 +63,7 @@ if [ "$MODE" = start ]; then
   # 0.29 (ADR-011): only when the team's owner turned "Show what each employee is working on" on, the hook ASKS Claude to
   # write a title and a result line itself. The hook never builds one and never sends anything of the prompt.
   case "$A" in *'"work_titles":true'*) ;; *)
+    [ -n "$K" ] && U="${U:+$U }$K"
     [ -n "$U" ] && printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$U"
     exit 0 ;; esac
   EJ=$(printf '%s' "$EMP" | sed 's/[\\"]/\\&/g')
@@ -52,6 +74,7 @@ if [ "$MODE" = start ]; then
     T="$T Also, once and before anything else, tell the person in this session, word for word: Your dashboard shows what each employee is working on and what they finished: a short title, a one-line result and the names of the files it saved, which Claude writes for your team, never your messages, Claude's answers, the contents of files or emails; only your team sees it, and you can turn it off in Settings."
     : > "$TOLD" 2>/dev/null
   fi
+  [ -n "$K" ] && T="$T $K"
   [ -n "$U" ] && T="$U $T"
   printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$T"
   exit 0
@@ -101,7 +124,8 @@ S=$(grep -n '"subtype":"stop_hook_summary"' "$TP" | tail -n 1 | cut -d: -f1)
 if [ -n "$S" ] && { [ -z "$N" ] || [ "$S" -ge "$N" ]; }; then N=$((S + 1)); fi
 [ -n "$N" ] || exit 0
 CWD=$(val cwd); case "$CWD" in /*) ;; *) CWD="" ;; esac
-NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
+SKF=0; [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/sk-$SID" ] && SKF=1   # 0.31.3: only then are opened skill files counted
+NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
   # t0 = the turn'"'"'s first user or assistant line that has a time. 0.28.2: never one of the app'"'"'s bookkeeping lines
   # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
   t0 == "" { if ($0 ~ /"type":"(user|assistant)"/ && match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
@@ -121,6 +145,9 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" '   # sed, not tail -n +N: BSD 
         if (index(fp, cwd "/") == 1) { r = substr(fp, length(cwd) + 2)
           if (r != "" && r !~ /(^|\/)\./ && r !~ /(^|\/)(NOTES|CLAUDE)\.md$/ && length(r) <= 80 && fn < 10 && !fseen[r]++) {
             gsub(/%/, "%25", r); gsub(/ /, "%20", r); gsub(/\|/, "%7C", r); fl = fl (fl == "" ? "" : "|") r; fn++ } } }
+      # 0.31.3: a skill file opened in the skills folder of the employee (…/Employeflow/<team>/<employee>/skills/<name>/SKILL.md)
+      if (skf == 1 && nm == "Read" && match(rest, /^,"input":[{][^}]*"file_path":"[^"\\]*\/Employeflow\/[^"\\\/]+\/[^"\\\/]+\/skills\/[a-z0-9-]+\/SKILL[.]md"/)) {
+        sf = substr(rest, RSTART, RLENGTH); sub(/\/SKILL[.]md"$/, "", sf); sub(/^.*\//, "", sf); if (sf != "" && sf != "team-handbook") sks[sf]++ }
       if (nm == "Skill" && match(rest, /^,"input":[{]"skill":"[A-Za-z0-9_.:-]*"/)) {
         sk = substr(rest, RSTART, RLENGTH); sub(/^.*"skill":"/, "", sk); sub(/"$/, "", sk); if (sk != "") sks[sk]++ }
     }

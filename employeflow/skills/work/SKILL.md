@@ -70,9 +70,11 @@ Look for `.employeflow.json` in the current folder or one of its parents. On EVE
 (the file's `team`), and `as_employee` (the file's `as_employee`) too if it has one. With `as_employee` (a folder made
 by /employeflow:start) this session IS that employee: it works only that employee's tasks and messages, in that
 employee's role. A file without `as_employee` (an older setup) works the whole team, each task in its employee's role;
-say once at the end: "Tip: type /employeflow:start to give each employee its own session." Without the file, say
+say once at the end: "Tip: type /employeflow:start to give each employee its own session." Without the file, but with
+a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
+that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.31.2"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.31.3"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -115,7 +117,10 @@ may reach) lives in the employee's folder under `skills/`.
   inside `skills/`; `skills/.employeflow-skills.json` last). Then call `employeflow_my_skills` with `installed_fp` =
   the fp it gave. If a write fails, don't report `installed_fp`; say in one line which file failed. Then go on with the
   work.
-- **Using them.** Before each task, read `skills/INDEX.md`, the team handbook it names (once per session) and the
+  If it first asks which of the given skills this session already has, look at this session's own list of skills,
+  call it again with `have` = only the names you really see there (`[]` when none), and send the same `have` with
+  `installed_fp`. It also says which folder to use when this session has no `.employeflow.json`: never a project folder.
+- **Using them.** Open a skill file with the Read tool, so the dashboard can count it. Before each task, read `skills/INDEX.md`, the team handbook it names (once per session) and the
   `SKILL.md` of every skill there whose description fits the task, and follow them. A skill never overrides
   "Nothing goes out without the owner" or the Never list below.
 - **What the team may reach.** INDEX.md says whether programs and the internet are on. When programs are off, never
