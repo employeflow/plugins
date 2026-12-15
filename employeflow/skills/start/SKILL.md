@@ -18,7 +18,7 @@ step 7 (the key file is normally there already), and then:
 - the post office (`"post_office": true`): its `CronCreate` as in the `post` skill's "Setting it up" without asking
   again when the file says `"every_minute": true` (the owner said yes during the setup); run the `post` skill once;
   finish with one line "Post office is delivering: new work reaches your employees within about a minute while the
-  Claude app is open. It stops when the app quits or after 7 days; type /employeflow:post here to start it again."
+  Claude app is open. It stops when the app quits; type /employeflow:post here to start it again."
 
 One session = one employee. Each employee of the team gets its own session in the Claude app, named after them and
 filed under the team in the sidebar. This session works only its own employee's tasks and messages.
@@ -202,13 +202,13 @@ language (Watson 04fd871c):
 
 EN:
 1. The Post office is one extra session that brings new tasks, chat messages and colleagues' questions from your dashboard into the right employee's session within about a minute. It does no work itself.
-2. It only runs while the Claude app is open on this computer, and its check also stops after 7 days: type /employeflow:post in the Post office session to start it again.
-3. When it's off, nothing is lost: the work waits in your dashboard. Type /employeflow:work in an employee's session, or just write to that employee, and it picks up what's waiting.
+2. It only runs while the Claude app is open on this computer. After the app was closed, type /employeflow:post in the Post office session to start it again. Your dashboard shows when it is off.
+3. When it's off, nothing is lost: the work waits in your dashboard. Open an employee's session and write to them, and they pick up what's waiting. Was the session already open? Type /employeflow:work there.
 
 DE (Du):
 1. Das „Post office“ ist eine zusätzliche Sitzung: Es bringt neue Aufgaben, Chat-Nachrichten und Fragen von Kollegen aus deinem Dashboard innerhalb von etwa einer Minute in die Sitzung des richtigen Mitarbeiters. Selbst arbeitet es nicht.
-2. Es läuft nur, solange die Claude-App auf diesem Computer offen ist, und seine Prüfung endet außerdem nach 7 Tagen: Tippe /employeflow:post in der Sitzung „Post office“, um es neu zu starten.
-3. Ist es aus, geht nichts verloren: Die Arbeit wartet in deinem Dashboard. Tippe /employeflow:work in der Sitzung eines Mitarbeiters oder schreib ihm einfach, dann holt er sich, was wartet.
+2. Es läuft nur, solange die Claude-App auf diesem Computer offen ist. War die App geschlossen, tippe /employeflow:post in der Sitzung „Post office“, um es neu zu starten. Dein Dashboard zeigt, wenn es aus ist.
+3. Ist es aus, geht nichts verloren: Die Arbeit wartet in deinem Dashboard. Öffne die Sitzung eines Mitarbeiters und schreib ihm, dann holt er sich, was wartet. War die Sitzung schon offen? Tippe dort /employeflow:work.
 
 ## Never
 - Never make this session work for more than one employee (or both an employee and the post office), and never for

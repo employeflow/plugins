@@ -1,5 +1,10 @@
 {
   "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|resume",
+        "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/arrive.sh",
+                     "args": [], "timeout": 10 } ] }
+    ],
     "UserPromptSubmit": [
       { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/peek.sh",
                      "args": [], "timeout": 58 },

@@ -20,11 +20,13 @@ session.)
    say "Type /employeflow:start and choose Post office." and stop.
 2. **Who has a session.** Call `employeflow_my_teams` and take this team's employees. Call the app's `list_sessions`
    tool with `group` = the team name. An employee whose name is exactly the title of one of those sessions (not
-   archived) has a session; remember that session's id. Write their names, one per line, to
+   archived) has a session; remember that session's id. Compare without upper and lower case, an emoji in front and
+   anything after a dash: "👑 BOSS — Our team" is Boss. Two that fit: take the one used last, never a side chat. Write
+   the employees' names as the team spells them, one per line, to
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.31.1"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.31.2"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
@@ -47,8 +49,15 @@ session.)
    file yourself: step 2 finds their session on the next run.
 5. **Keep the minute check running.** Only when the user typed this (not `/employeflow:post auto`): look with
    `CronList` for a job with the prompt `/employeflow:post auto` in this session. If there is none (the app was
-   quit, or 7 days have passed), ask once: "Bring new work to your employees every minute again?" and on yes create it
+   quit), ask once: "Bring new work to your employees every minute again?" and on yes create it
    as in "Setting it up".
+5b. **Renew the minute check once a day.** Only in a run the schedule started (`/employeflow:post auto`): the app ends
+   every repeating job after 7 days, so this run replaces it long before. Read
+   `~/.config/employeflow/post-renewed-<team_id>` (one date). If it is missing or not today's date: look with `CronList`
+   for the jobs with the prompt `/employeflow:post auto` in this session, create the new one first as in "Setting it
+   up" (`CronCreate`, the same prompt and cron, no question: the owner already said yes), and only when that worked
+   delete the old ones with `CronDelete` and write today's date (YYYY-MM-DD) into the file. If creating fails, keep the
+   old job, write nothing and say nothing: the next run tries again. Exactly one such job is left at the end.
 6. End with one line: who got what ("Lena 2, Tom 1"), or "Nothing new."
 
 ## Setting it up (from /employeflow:start)
@@ -57,8 +66,9 @@ session.)
   sits in the team's group.
 - Ask once: "Bring every new task and message to your employees' sessions within a minute, while the Claude app is
   open?" Only on yes: schedule it in this session with `CronCreate`, prompt `/employeflow:post auto`, cron
-  `* * * * *`, recurring. Tell the user in one line: it stops when the Claude app quits or after 7 days; typing
-  /employeflow:post in this session starts it again. Never use the app's scheduled tasks (they open a new session for
+  `* * * * *`, recurring, and write today's date (YYYY-MM-DD) to
+  `~/.config/employeflow/post-renewed-<team_id>`. Tell the user in one line: it stops when the Claude app quits; typing
+  /employeflow:post in this session starts it again. It renews itself every day (step 5b). Never use the app's scheduled tasks (they open a new session for
   every run).
 
 ## Never
@@ -66,5 +76,5 @@ session.)
 - Never send to a session that is not one of this team's employee sessions found in step 2.
 - Never start a session except for a new hire the portal names in step 4b, and never more than one per hire.
 - Never change, rename, move or archive another session.
-- Never write a key or token anywhere; the seats file holds names only.
+- Never write a key or token anywhere; the seats file holds names only, the renewed file one date.
 - Never write outside `~/Employeflow/` and `~/.config/employeflow/`.
