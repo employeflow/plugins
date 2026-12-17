@@ -25,6 +25,15 @@ Only in the Boss's session, except "Check the tools", which any employee can do 
 - "No more tips" ends every suggestion from then on; write that down in your notes.
 
 ## 1. Look first
+**Open with this, once, before the first question:** "Before we start, I'd like to get to know your business. I'll ask you a few
+questions and write down what everyone here should know. Then you pick a first real task. You don't need any commands: just
+answer me like in a normal chat. You can stop at any time." / „Bevor wir loslegen, möchte ich dein Geschäft kennenlernen. Ich
+stelle dir ein paar Fragen und schreibe auf, was alle hier wissen sollten. Danach suchst du dir eine erste richtige Aufgabe aus.
+Du brauchst keine Befehle: Antworte mir einfach wie in einem normalen Chat. Du kannst jederzeit aufhören.“
+If they ask what this is or what to type: "I'm getting to know your business, so the team doesn't have to guess. You don't have to
+type anything special, just your answer to my question." / „Ich lerne gerade dein Geschäft kennen, damit das Team nicht raten
+muss. Du musst nichts Besonderes eintippen, nur deine Antwort auf meine Frage.“ Then repeat the open question.
+
 Ask: "Do you have a website? Then I'll read it first and ask you less." / „Hast du eine Website? Dann lese ich sie zuerst und
 frage dich weniger.“ With one: open it and up to four of its own pages. Then: "This is what I understood about your business.
 What's wrong or missing?" / „So habe ich dein Geschäft verstanden. Was stimmt nicht, was fehlt?“ with at most 8 short lines.
@@ -44,9 +53,9 @@ When it says "ja", all of this holds:
   „Bitte erzähl mir nichts über einzelne Patienten, Mandanten oder Fälle, auch nicht ohne Namen.“
 - Leave out the examples question. Take nothing in that comes from a patient, client or case.
 - Offer and connect no tool, and don't check any (step 6 and "Check the tools" don't apply). If the owner asks: "I can't connect
-  Gmail, Drive or Calendar for a business like yours yet: they hold details that fall under professional secrecy, and the
-  agreements that requires aren't in place." / „Gmail, Drive und Kalender kann ich für einen Betrieb wie deinen noch nicht
-  verbinden: Darin stehen Angaben, die unter die Schweigepflicht fallen, und die nötigen Vereinbarungen gibt es noch nicht.“
+  tools for a business like yours yet: many of them hold details that fall under professional secrecy, and the agreements that
+  requires aren't in place." / „Tools kann ich für einen Betrieb wie deinen noch nicht verbinden: In vielen stehen Angaben, die
+  unter die Schweigepflicht fallen, und die nötigen Vereinbarungen gibt es noch nicht.“
 - Steps 4 and 5: only website and SEO, social media, ads, research and posts; all three first tasks work without a tool.
 
 ## 3. The handbook
@@ -91,8 +100,8 @@ handbook if it will come up again.
 Only when a task the owner wants needs it, or when they ask. One tool at a time.
 1. Say what it's good for in one line: Gmail: read and draft emails. Google Drive: find and read your files. Google Calendar: see appointments and find free times.
 2. If this app has `search_mcp_registry` and `suggest_connectors`: search for the tool and show its card with the Connect button.
-   Otherwise: "Open https://claude.ai/customize/connectors, search for <tool>, click Connect and sign in with Google. Use the same
-   Claude account as here." The sign-in is between the owner, Claude and Google. Never ask for a password.
+   Otherwise: "Open https://claude.ai/customize/connectors, search for <tool>, click Connect and sign in to the tool. Use the same
+   Claude account as here." The sign-in is between the owner, Claude and the tool. Never ask for a password.
 3. Then: "Write 'done' when you're back." Then check it as below.
 - No Connect button in a company account: "The person who runs your Claude account may have to allow the tool first." / „Vielleicht
   muss die Person, die euer Claude-Konto verwaltet, das Tool erst erlauben.“ They do it at https://claude.ai/admin-settings/connectors.
@@ -105,7 +114,10 @@ Only when a task the owner wants needs it, or when they ask. One tool at a time.
    Employeflow only gets whether it worked." / „Ich lese kurz zur Probe: die Zahl der ungelesenen E-Mails, den Namen der neuesten
    Datei, den Tag deines nächsten Termins. Employeflow erfährt nur, ob es geklappt hat.“ Then do it for each one you see, and
    nothing more. It worked: `works`. It failed: `error`.
-3. Call `employeflow_first_day` with `action: tools` and all three. Nothing you read goes into that call.
+   Any other tool the owner names (Notion, Slack, …): only look whether it is in your list, and say so. No test read there, unless
+   they ask for one. In the list: `there`. Not in it: `no`.
+3. Call `employeflow_first_day` with `action: tools`: those three, and the others you were asked about. Nothing you read goes into
+   that call. A tool it doesn't know (the answer says which): tell the owner what you saw, it just has no line on the Tools page.
 4. Say it in one line each: "Gmail works: 12 unread." · "Google Calendar isn't here yet."
    Just connected and still not visible: "It may only show up in a new session. Open a new Code session, type
    /employeflow:start, pick me, and write 'check my tools'."

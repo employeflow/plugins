@@ -31,6 +31,10 @@ if [ "$MODE" = start ]; then
   A=$(ask --data-urlencode "event=start")
   WF="$HOME/.config/employeflow/wt-$SID"
   case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
+  # 0.31.5, only when the portal says so for this team: hi = ask once to hand finished work in (done.sh); ts = report which
+  # of the known tools this session has (below, at the turn's end)
+  if [ -n "$SID" ]; then for X in "hi ask_handin" "ts tools_seen"; do XF="$HOME/.config/employeflow/${X% *}-$SID"
+    case "$A" in *"\"${X#* }\":true"*) : > "$XF" 2>/dev/null ;; *) rm -f "$XF" 2>/dev/null ;; esac; done; fi
   # 0.31.3: the employee's skills from the dashboard. The portal sends a fingerprint and the folder (never a skill's text);
   # when the folder's own fingerprint differs, Claude is asked to fetch them, otherwise where its list is.
   K=""; SF="$HOME/.config/employeflow/sk-$SID"; [ -n "$SID" ] && rm -f "$SF" 2>/dev/null
@@ -168,9 +172,33 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
   END { if (c && t0 != "" && t1 != "") printf "%s %d %d %d %d %d %s %s %s %s %s %s", (m == "" ? "unknown" : m), i, cw, cr, o, c, t0, t1, lst(tl), lst(sks), lst(cn), (fl == "" ? "-" : fl) }')
 [ -n "$NUMS" ] || exit 0
 set -- $NUMS
+# 0.31.5 (Malte 17 Dec: his tools showed as not connected until he said "check my tools"): which of the KNOWN tools (bin/tools.txt)
+# this session has, from its own record on this computer: key:w a call worked in this turn, key:e it failed, key:t it is there.
+# Only these short keys are sent, never another connector's name, never what a tool got or returned.
+SEEN=""; TL="$(dirname "$0")/tools.txt"
+if [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/ts-$SID" ] && [ -r "$TL" ]; then
+  # the few lines that name a connector come from the whole record (a plain search, quick on a long conversation), the calls only from this turn
+  SEEN=$({ LC_ALL=C grep -F -e '"type":"mcp_instructions_delta"' -e '"type":"deferred_tools_delta"' "$TP"; echo "EF-TURN"; sed -n "$N,\$p" "$TP" | LC_ALL=C grep -F -e '"name":"mcp__' -e '"tool_use_id"'; } | LC_ALL=C awk '
+    function norm(s) { s = tolower(s); gsub(/[^a-z0-9]/, "", s); return s }
+    NR == FNR { key[$1] = $2; next }
+    $0 == "EF-TURN" { turn = 1; next }
+    !turn && /"type":"mcp_instructions_delta"/ {
+      r = $0; if (match(r, /"removedNames":\[[^]]*\]/)) { x = substr(r, RSTART, RLENGTH); for (u in nm) if (index(x, "\"" u "\"")) delete nm[u] }
+      while (match(r, /## [A-Za-z0-9_.:-]+\\nThis connector is named \\"[^"\\]+\\"/)) { s = substr(r, RSTART + 3, RLENGTH - 5); r = substr(r, RSTART + RLENGTH)
+        u = s; sub(/\\n.*$/, "", u); sub(/^.*named \\"/, "", s); nm[u] = s } }
+    !turn && /"type":"deferred_tools_delta"/ { r = $0; sub(/"removedNames".*$/, "", r)
+      while (match(r, /"mcp__claude_ai_[A-Za-z0-9_-]+__/)) { u = substr(r, RSTART + 6, RLENGTH - 8); r = substr(r, RSTART + RLENGTH); sub(/__.*$/, "", u); s = u; sub(/^claude_ai_/, "", s); nm[u] = s } }
+    !turn { next }
+    /"type":"assistant"/ { r = $0
+      while (match(r, /"type":"tool_use","id":"[A-Za-z0-9_-]*","name":"mcp__[A-Za-z0-9_.:-]*"/)) { s = substr(r, RSTART, RLENGTH); r = substr(r, RSTART + RLENGTH)
+        t = s; sub(/^.*"id":"/, "", t); sub(/".*$/, "", t); sub(/^.*"name":"mcp__/, "", s); sub(/__.*$/, "", s); of[t] = s } }
+    /"type":"user"/ && /"type":"tool_result"/ { if (match($0, /"tool_use_id":"[A-Za-z0-9_-]*"/)) { t = substr($0, RSTART + 15, RLENGTH - 16); if (t in of) { if ($0 ~ /"is_error":true/) bad[of[t]] = 1; else good[of[t]] = 1 } } }
+    END { for (u in nm) { k = key[norm(nm[u])]; if (k == "") continue; v = (u in good) ? "w" : (u in bad) ? "e" : "t"; if (!(k in st) || v == "w" || st[k] == "t") st[k] = v }
+      o = ""; for (k in st) o = o (o == "" ? "" : ",") k ":" st[k]; printf "%s", o }' "$TL" - 2>/dev/null)
+fi
 # 0.30: file names travel only while work titles are on for this session (the flag the turn's start left)
 FILES="${12}"; { [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/wt-$SID" ]; } || FILES="-"
 send --data-urlencode "event=stop" --data-urlencode "model=$1" --data-urlencode "input=$2" --data-urlencode "cache_write=$3" \
   --data-urlencode "cache_read=$4" --data-urlencode "output=$5" --data-urlencode "calls=$6" --data-urlencode "t0=$7" --data-urlencode "t1=$8" \
-  --data-urlencode "tools=$9" --data-urlencode "skills=${10}" --data-urlencode "connectors=${11}" --data-urlencode "files=$FILES"
+  --data-urlencode "tools=$9" --data-urlencode "skills=${10}" --data-urlencode "connectors=${11}" --data-urlencode "files=$FILES" ${SEEN:+--data-urlencode "seen=$SEEN"}
 exit 0

@@ -38,7 +38,34 @@ OPEN=$(grep -F "__employeflow_" "$TP" | awk '
     }
   }
   END { print (open == "" ? "-" : open) }')
-[ "$OPEN" = "-" ] && exit 0
+# 0.31.5 (Malte 17 Dec: "I hope every single result is also being reported … I can only see 3"): most work comes by message,
+# not as a task, and nobody was reminded then. Only for a team whose portal says so (this session's hi flag): when files were
+# saved or changes pushed since the last hand-in, ask ONCE; again only after new work and an hour. Nothing is sent.
+if [ "$OPEN" = "-" ]; then
+  D="$HOME/.config/employeflow"; [ -e "$D/hi-$SID" ] || exit 0
+  R=$(LC_ALL=C grep -F -e '"name":"Write"' -e '"name":"Edit"' -e '"name":"MultiEdit"' -e 'git push' -e '__employeflow_' "$TP" | LC_ALL=C awk '
+    /"type":"assistant"/ && /"type":"tool_use"/ { rest = $0
+      while (match(rest, /"type":"tool_use","id":"[A-Za-z0-9_-]*","name":"[A-Za-z0-9_.:-]*"/)) {
+        seg = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+        tid = seg; sub(/^.*"id":"/, "", tid); sub(/".*$/, "", tid); nm = seg; sub(/^.*"name":"/, "", nm); sub(/"$/, "", nm)
+        if (tid == "" || seen[tid]++) continue
+        if (nm ~ /__employeflow_(finish_task|deliver|hand_off|ask_approval)$/) { last = tid; work = ""; continue }
+        nx = match(rest, /"type":"tool_use"/); inp = nx ? substr(rest, 1, nx) : rest
+        if (nm == "Bash" && inp ~ /git push/) { work = tid; continue }
+        if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit") && match(inp, /"file_path":"[^"]*"/)) { f = substr(inp, RSTART, RLENGTH)
+          if (f !~ /(NOTES|CLAUDE|MEMORY|INDEX)[.]md"|\/memory\/|\/skills\/|\/[.][^\/]+\/|\/tmp\/|scratchpad/) work = tid } } }
+    END { print (last == "" ? "-" : last) " " (work == "" ? "-" : work) }')
+  LAST=${R% *}; WORK=${R#* }; [ -n "$WORK" ] && [ "$WORK" != "-" ] || exit 0
+  case "$LAST$WORK" in *[!A-Za-z0-9_-]*) exit 0 ;; esac
+  S="$D/work-$SID.last"; NOW=$(date +%s)
+  if [ -r "$S" ]; then read -r L0 W0 T0 < "$S"; case "$T0" in ""|*[!0-9]*) T0=0 ;; esac
+    [ "$W0" = "$WORK" ] && exit 0
+    [ "$L0" = "$LAST" ] && [ $((NOW - T0)) -lt 3600 ] && exit 0
+  fi
+  mkdir -p "$D" 2>/dev/null; printf '%s %s %s\n' "$LAST" "$WORK" "$NOW" > "$S" 2>/dev/null || exit 0
+  printf '%s\n' '{"decision":"block","reason":"Employeflow: since your last hand-in this session saved files or pushed changes that are not in the owner'"'"'s Results. If something is finished and worth knowing for the owner, hand it in now with employeflow_deliver: one entry per finished piece, a title in plain words, the right type; never the same thing twice. If it waits for the owner'"'"'s yes or is there for them to look at, also put it in their Inbox with employeflow_for_owner. If it was only a step, just end the turn and do not mention this."}'
+  exit 0
+fi
 case "$OPEN" in *[!A-Za-z0-9_-]*) exit 0 ;; esac
 D="$HOME/.config/employeflow"; S="$D/handin-$SID.last"
 [ -r "$S" ] && [ "$(head -n 1 "$S")" = "$OPEN" ] && exit 0
