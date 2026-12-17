@@ -131,6 +131,9 @@ token or file content in your messages.
       none (for example Instagram), say instead: "There's no ready connector for <tool> in Claude yet: <name> prepares
       the work and you post it yourself."
    5. Go on at step 6b. The owner's yes in step 2c counts there: don't ask a second time.
+   6. **The first day.** When step 6b and steps 7 to 9 are done, and only if you have the tool `employeflow_first_day` and its
+      `action: status` doesn't say "Not switched on": run the `first-day` skill now, instead of stopping at step 10. A new team
+      has nothing waiting; the first day is what gets it to its first result. Without the tool, or when it isn't switched on: say nothing about it.
 6b. **The rest of the team, by itself** (only when this session is the team lead, the one marked "leads" in
    `employeflow_my_teams`; on a team where nobody is marked "leads", in the first session of the team, when no other
    session has the team's name as its group yet). Call `list_sessions` with `group` = the team name. Every employee of the team with no

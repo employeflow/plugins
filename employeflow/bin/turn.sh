@@ -116,7 +116,9 @@ if [ "$SZ" -gt "$LIM" ]; then
   TP="$TMP"
 fi
 # the turn = everything after the last real prompt (a user line that is not a tool result and not a system line)
-N=$(grep -n '"type":"user"' "$TP" | grep -v '"tool_result"' | grep -v '"isMeta":true' | tail -n 1 | cut -d: -f1)
+# 0.31.4: the summary Claude Code writes when it shortens a long conversation is a "user" line too, with an OLDER time, in
+# the middle of a turn: never the turn's start (17 Dec: one minute of work was shown as twelve)
+N=$(grep -n '"type":"user"' "$TP" | grep -v '"tool_result"' | grep -v '"isMeta":true' | grep -v '"isCompactSummary":true' | tail -n 1 | cut -d: -f1)
 # 0.28.1: a turn can also start WITHOUT a typed prompt (another session's message, a hand-in block's continuation, a
 # reminder: Claude Code writes those as isMeta lines). Then the turn starts after the previous turn's end, the line
 # Claude Code writes when a turn's Stop hooks have run, so no turn is ever counted twice or reaches back for days.
@@ -128,6 +130,7 @@ SKF=0; [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/sk-$SID" ] && SKF=1   # 
 NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
   # t0 = the turn'"'"'s first user or assistant line that has a time. 0.28.2: never one of the app'"'"'s bookkeeping lines
   # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
+  /"isCompactSummary":true/ { next }
   t0 == "" { if ($0 ~ /"type":"(user|assistant)"/ && match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
   /"type":"assistant"/ {
     # tools / skills / connectors: every tool call once (by its toolu id: a streamed message repeats lines), names only
