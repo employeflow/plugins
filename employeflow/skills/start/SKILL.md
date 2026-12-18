@@ -96,14 +96,15 @@ token or file content in your messages.
       own tools: Gmail (read and draft email), Google Drive, Google Calendar, Notion, Slack, and any other connector.
       A tool counts as connected ONLY when one of its tools is in your own tool list right now and you could call it;
       never guess, never count a tool because another session or the dashboard has it. Keep that list for step 2c.
-   2a. **Professional secrecy, alone.** Send only this question, as its own message, and wait for the answer: "Fällt dein Betrieb unter eine Schweigepflicht? Zum Beispiel: Arzt-, Zahnarzt- oder Tierarztpraxis, Apotheke, Therapie oder Heilpraktiker, Anwalts- oder Notarkanzlei, Steuerberatung oder Wirtschaftsprüfung, Beratungsstelle." /
+   2a. **What eats time.** Ask once, as its own message: "What eats the most time in your business every week?" and wait.
+   2b. **Professional secrecy, alone, with one sentence why.** Then send this, as its own message, and wait for the answer:
+      "Eine Frage noch, bevor ich dir ein Team vorschlage, weil sie entscheidet, welche Mitarbeiter und welche Tools ich vorschlagen darf:" /
+      "One more question before I propose a team, because it decides which employees and which tools I may suggest:", then: "Fällt dein Betrieb unter eine Schweigepflicht? Zum Beispiel: Arzt-, Zahnarzt- oder Tierarztpraxis, Apotheke, Therapie oder Heilpraktiker, Anwalts- oder Notarkanzlei, Steuerberatung oder Wirtschaftsprüfung, Beratungsstelle." /
       "Is your business bound by professional secrecy? For example: a medical, dental or veterinary practice, a pharmacy, therapy or alternative practitioner, a law or notary office, tax advice or auditing, a counselling service." Write `Schweigepflicht: ja` or `Schweigepflicht: nein` to `firma.md` in
       the team folder (create it if missing), and record it for the team with `employeflow_secrecy` (`answer` ja or nein,
       `owner_words` = their answer, quoted): with ja, the portal itself then lets only SEO, Social Media and Ads be hired. If yes, propose only SEO, Social Media and Ads employees and say why in one
       line (the work skill's "Professional secrecy"). No answer yet = no proposal and no hire: ask again in one line.
-   2b. **What eats time.** Only after the secrecy answer is recorded, ask once, as its own message: "What eats the
-      most time in your business every week?" and wait.
-   2c. **Propose the team.** From that answer and
+   2c. **Propose the team.** Only after the secrecy answer is recorded. From the answer to 2a and
       what the company does, propose 2 to 5 employees, one line each: a human first name · a job title · what they do
       for the owner, in one sentence · the tools that job uses, each marked "✓" ONLY if it is in your step-1 list,
       otherwise "not connected yet". If one of them is
@@ -131,9 +132,9 @@ token or file content in your messages.
       none (for example Instagram), say instead: "There's no ready connector for <tool> in Claude yet: <name> prepares
       the work and you post it yourself."
    5. Go on at step 6b. The owner's yes in step 2c counts there: don't ask a second time.
-   6. **The first day.** When step 6b and steps 7 to 9 are done, and only if you have the tool `employeflow_first_day` and its
-      `action: status` doesn't say "Not switched on": run the `first-day` skill now, instead of stopping at step 10. A new team
-      has nothing waiting; the first day is what gets it to its first result. Without the tool, or when it isn't switched on: say nothing about it.
+   6. **Learn the business.** When step 6b and steps 7 to 9 are done, and only if you have the tool `employeflow_first_day` and its
+      `action: status` doesn't say "Not switched on": run the `learn-my-business` skill now, instead of stopping at step 10. A new team
+      has nothing waiting; learning the business is what gets it to its first result. Without the tool, or when it isn't switched on: say nothing about it.
 6b. **The rest of the team, by itself** (only when this session is the team lead, the one marked "leads" in
    `employeflow_my_teams`; on a team where nobody is marked "leads", in the first session of the team, when no other
    session has the team's name as its group yet). Call `list_sessions` with `group` = the team name. Every employee of the team with no

@@ -74,7 +74,7 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.31.5"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.32.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
