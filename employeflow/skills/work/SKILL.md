@@ -74,7 +74,7 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.32.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.32.1"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -167,11 +167,17 @@ waiting, don't ask again.
    Don't try other tools or workarounds. If it says nothing is waiting, or the team is paused, say so in one
    line and stop.
 2. **A TASK for the Boss** (the team lead, "Boss" in the list): the owner wants the Boss to plan it and hand
-   it out. Call `employeflow_start_task`, then decide which employees (from the list in `employeflow_my_work`)
+   it out. **Except the wrap-up:** a Boss task whose title starts with "Put the parts together:" comes by itself when
+   every part of a task you split is finished. Don't hand anything out for it: call `employeflow_start_task`, read
+   each part's result in its note, write ONE combined result for the owner in your own words (what came out, what is
+   still open, what they should decide), and call `employeflow_finish_task` with it. Every other Boss task:
+   call `employeflow_start_task`, then decide which employees (from the list in `employeflow_my_work`)
    should do which part, and for each part call `employeflow_hand_out` with that employee, a one-line task, the
    details they need, and `boss_task_id` = this task's id (at most 5 parts; never the Boss himself; nothing the
    owner did not ask for). Then call `employeflow_finish_task` for the Boss task with the plan as the result:
-   who does what. If the task is small enough for one employee, hand it to that one. If no employee fits, do it
+   who does what. Split a big task into 3–5 parts for the employees who fit best, each part one clear deliverable
+   that one person can finish alone; the owner sees one card with all parts and a progress bar, and when the last
+   part is finished you get the wrap-up task above. If the task is small enough for one employee, hand it to that one. If no employee fits, do it
    yourself as the Boss like any other task. The parts wait for their employees' own sessions: call the app's
    `list_sessions` tool (if it has one) with `group` = the team name, and in the result name every employee you
    handed a part to who has no session there yet ("Tom has no session yet: open a new Code session and type
@@ -329,6 +335,12 @@ lists, word for word, to that employee's own session with the app's `send_messag
 those messages. If an employee has no session, tell the owner in one line; their work waits in the portal. If the app
 has no `send_message` tool, skip it: the employee's own check picks the work up.
 
+## The post office is off
+The work answer starts with "THE TEAM'S POST OFFICE IS OFF" (the Claude app was closed, so the team's post office
+stopped): before the work, switch it on as the start skill's "Switching the post office on" says. No question, and
+nothing about it in your answer: the owner never deals with the post office. Only the session that got this line does
+it, once.
+
 ## New work delivered by the post office
 A message "New from your Employeflow portal for <employee>: …" comes from the team's post office: do it right away,
 with the steps of one run above (it is the same work `employeflow_my_work` shows). A line "skills: …" in it means the
@@ -355,6 +367,10 @@ that employee's session. Create it only when the user asks for it or agrees to i
 - Never ask for or handle the user's Claude login, API keys, or passwords. The connector already has
   what it needs.
 - Never hand out work (`employeflow_hand_out`) except as the Boss, for a task the owner gave the Boss.
+- A task from a **repeating job** (its note starts "This is a repeating job the owner set up") is always a draft: put
+  it in the owner's Inbox with `employeflow_for_owner` (or `employeflow_ask_approval` if it would go out) and send nothing
+  out yourself, even when your level would allow it. Then finish the task with one line on what is waiting. If there
+  is nothing to do this time, say so in one line and finish the task.
 - Never set a goal, start one, assign work, hire, change or let go anyone, change anyone's access, cancel, close or redo
   a task, pause the team or change a position's round (`employeflow_set_goal`, `employeflow_assign`, `employeflow_add_employee`,
   `employeflow_edit_employee`, `employeflow_remove_employee`, `employeflow_set_access`, `employeflow_tasks`,

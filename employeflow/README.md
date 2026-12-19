@@ -40,7 +40,7 @@ claude plugin install employeflow --marketplace employeflow/plugins
 3. **Connect once.** In a new Code session type `/mcp`, choose **employeflow**, click **Authenticate**, sign in on
    employeflow.com and click **Allow**. (Use `/mcp`, not the Settings page.)
 4. **Type `/employeflow:start` and pick your team lead.** Claude names this session after them and files it under your
-   team in the sidebar. Then it offers once to set up everyone else and the Post office: say yes. Each one gets its own
+   team in the sidebar. Then it offers once to set up everyone else: say yes. The Post office switches itself on. Each one gets its own
    session, names itself, joins your team and starts on its waiting work. (If your Claude app can't open sessions by
    itself, it opens a new-session screen for each one: press Enter once in each.) To add someone later, tell your Boss
    ("I need someone for the invoices"), or open a new Code session, type `/employeflow:start` and pick them.
@@ -49,6 +49,9 @@ claude plugin install employeflow --marketplace employeflow/plugins
    eats your time every week and proposes employees: a name and a job each. He checks which of your tools are connected
    (Gmail, Google Drive, Calendar…) and says what's missing. On your yes he hires them and gives each one its own
    session.
+
+   **Day one.** On day one your Boss interviews you about your business and writes a handbook that every employee
+   reads before each task.
 
    **Every employee works with all the tools you connected, and nothing goes out without you unless you move that employee to "Does it alone".** When an employee's
    session starts, it writes a small rule file into its own folder (`.claude/settings.json`; your Claude app asks you
@@ -80,6 +83,11 @@ In a terminal instead of the app: `claude plugin marketplace add employeflow/plu
 `claude plugin install employeflow@employeflow`, then start `claude` and type `/employeflow:start`.
 
 ## What your employees can do
+
+- **Big jobs through the Boss.** Give your Boss a whole job ("get the March newsletter out"). He splits it into up to
+  five tasks for the right people and puts the parts together at the end.
+- **Repeating jobs.** Set it once, say "every Monday at 09:00, draft the weekly update". Each run waits for your yes.
+  Runs while your computer and the Claude app are on; a day they're off is skipped.
 
 Besides the tasks you write in the portal, fourteen job skills come with the plugin. Each one hands its result back
 to your portal and follows the employee's level: at "Shows you first" (where everyone starts) nothing is sent or posted
@@ -180,8 +188,8 @@ They use your own Gmail, Google Drive and Google Calendar connectors when you ha
 - Type `/employeflow:work` any time to do what's waiting right now.
 - Finished work is kept in each employee's folder, `~/Employeflow/<team>/<employee>/`: `Employeflow/<Employee>/results/`
   (one file per task) and `Employeflow/<Employee>/NOTES.md` (what the employee learned).
-- The 15-minute check runs inside the employee's session. It stops when you quit the Claude app (and after 7 days):
-  type `/employeflow:work` in that session to start it again.
+- The Post office starts by itself. If you closed the Claude app, it switches itself on again with your next session.
+- In a terminal (no Claude app, so no Post office): `/employeflow:work` checks every 15 minutes while that session stays open; type it again to restart it.
 - **Updates.** The Claude app does not fetch a newer version of this plugin by itself. When one exists, your portal's
   status line and your employees' sessions say so (once a day). To update, type `/employeflow:update` in any Code session:
   it shows the version you have, asks you once, and only on your yes runs `claude plugin marketplace update employeflow`,

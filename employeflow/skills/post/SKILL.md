@@ -17,7 +17,7 @@ Keep it short: the user rarely reads this session. Never repeat a key, token or 
 before Claude starts, so it costs almost nothing; once an hour it lets one run through anyway, so step 2 refreshes who has a
 session.)
 1. Read `.employeflow.json` in the current folder: `team`, `team_name`, and `"post_office": true`. If it is missing,
-   say "Type /employeflow:start and choose Post office." and stop.
+   say "This session isn't a team's post office." and stop.
 2. **Who has a session.** Call `employeflow_my_teams` and take this team's employees. Call the app's `list_sessions`
    tool with `group` = the team name. An employee whose name is exactly the title of one of those sessions (not
    archived) has a session; remember that session's id. Compare without upper and lower case, an emoji in front and
@@ -26,7 +26,7 @@ session.)
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.32.0"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.32.1"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
@@ -47,10 +47,10 @@ session.)
    .employeflow.json says who it is." If the app has no `start_session` tool, say one line instead: "<name> was hired:
    open a new Code session in ~/Employeflow/<team>/<name> and type /employeflow:start." Don't add them to the seats
    file yourself: step 2 finds their session on the next run.
-5. **Keep the minute check running.** Only when the user typed this (not `/employeflow:post auto`): look with
-   `CronList` for a job with the prompt `/employeflow:post auto` in this session. If there is none (the app was
-   quit), ask once: "Bring new work to your employees every minute again?" and on yes create it
-   as in "Setting it up".
+5. **Keep the minute check running.** Only when this run is `/employeflow:post` (typed, or sent by an employee's
+   session that switched the post office on again; not `/employeflow:post auto`): look with `CronList` for a job with
+   the prompt `/employeflow:post auto` in this session. If there is none (the app was quit), create it as in "Setting
+   it up", without asking.
 5b. **Renew the minute check once a day.** Only in a run the schedule started (`/employeflow:post auto`): the app ends
    every repeating job after 7 days, so this run replaces it long before. Read
    `~/.config/employeflow/post-renewed-<team_id>` (one date). If it is missing or not today's date: look with `CronList`
@@ -60,16 +60,15 @@ session.)
    old job, write nothing and say nothing: the next run tries again. Exactly one such job is left at the end.
 6. End with one line: who got what ("Lena 2, Tom 1"), or "Nothing new."
 
-## Setting it up (from /employeflow:start)
+## Setting it up (switched on by itself)
 - The folder is `~/Employeflow/<team>/Post office/` with `.employeflow.json`
   `{ "team": "<team_id>", "team_name": "<team>", "post_office": true }`. The session is named "Post office" and
   sits in the team's group.
-- Ask once: "Bring every new task and message to your employees' sessions within a minute, while the Claude app is
-  open?" Only on yes: schedule it in this session with `CronCreate`, prompt `/employeflow:post auto`, cron
-  `* * * * *`, recurring, and write today's date (YYYY-MM-DD) to
-  `~/.config/employeflow/post-renewed-<team_id>`. Tell the user in one line: it stops when the Claude app quits; typing
-  /employeflow:post in this session starts it again. It renews itself every day (step 5b). Never use the app's scheduled tasks (they open a new session for
-  every run).
+- Never ask (0.32.1, Malte 19 Dec 2026: the post office switches itself on; the owner never sets it up): schedule it in
+  this session with `CronCreate`, prompt `/employeflow:post auto`, cron `* * * * *`, recurring, and write today's date
+  (YYYY-MM-DD) to `~/.config/employeflow/post-renewed-<team_id>`. It renews itself every day (step 5b); after the
+  Claude app was closed, the first employee session that works switches it on again (the start skill's "Switching the
+  post office on"). Never use the app's scheduled tasks (they open a new session for every run).
 
 ## Never
 - Never do a task, answer a message or hand out work yourself: only deliver.
