@@ -16,6 +16,11 @@ Keep it short: the user rarely reads this session. Never repeat a key, token or 
 (`/employeflow:post auto` is the same run, started by the schedule. When nothing is new, the plugin stops that run
 before Claude starts, so it costs almost nothing; once an hour it lets one run through anyway, so step 2 refreshes who has a
 session.)
+0. **Only where the free check runs** (0.32.4). In a run the schedule started (`/employeflow:post auto`): if the file
+   `~/.config/employeflow/hooks-ok` does not exist, the plugin's hooks don't run on this computer (often Windows
+   without Git for Windows), so nothing stops an empty run and every minute would cost a full turn. Delete every
+   `/employeflow:post auto` job in this session with `CronList` and `CronDelete`, say "Automatic delivery is off on
+   this computer: its free check can't run here.", and stop. Do nothing else.
 1. Read `.employeflow.json` in the current folder: `team`, `team_name`, and `"post_office": true`. If it is missing,
    say "This session isn't a team's post office." and stop.
 2. **Who has a session.** Call `employeflow_my_teams` and take this team's employees. Call the app's `list_sessions`
@@ -26,7 +31,7 @@ session.)
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.32.3"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.32.4"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
@@ -64,6 +69,11 @@ session.)
 - The folder is `~/Employeflow/<team>/Post office/` with `.employeflow.json`
   `{ "team": "<team_id>", "team_name": "<team>", "post_office": true }`. The session is named "Post office" and
   sits in the team's group.
+- **Only where the free check runs** (0.32.4, fail closed): schedule anything only if `~/.config/employeflow/hooks-ok`
+  exists (the plugin writes it whenever a session opens, so it proves its hooks run on this computer). If it is
+  missing, schedule nothing and say one line: "Automatic delivery is off on this computer: its free check can't run
+  here. New work arrives when you tell an employee “check for new work”." On Windows that usually means Git for
+  Windows is missing; with it installed and the Claude app restarted, the next run switches delivery on.
 - Never ask (0.32.1, Malte 19 Dec 2026: the post office switches itself on; the owner never sets it up): schedule it in
   this session with `CronCreate`, prompt `/employeflow:post auto`, cron `* * * * *`, recurring, and write today's date
   (YYYY-MM-DD) to `~/.config/employeflow/post-renewed-<team_id>`. It renews itself every day (step 5b); after the

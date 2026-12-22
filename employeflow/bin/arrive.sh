@@ -8,6 +8,10 @@
 # key: it learns a NUMBER, never a title or a text. Any doubt (no key, no clear answer, the portal is slow): it prints
 # nothing and the session opens as always. It always exits 0.
 IN=$(cat)
+# 0.32.4 (Boss 22 Dec, a tester on Windows: "fail closed"): the proof that the plugin's hooks run on this computer. Every
+# session that opens writes today's date here; the post office and the 15-minute check schedule their runs only when it
+# exists, because without the hooks nothing stops an empty scheduled run and each one would cost a full turn.
+mkdir -p "$HOME/.config/employeflow" 2>/dev/null && date +%Y-%m-%d > "$HOME/.config/employeflow/hooks-ok" 2>/dev/null
 URL="${1:-https://employeflow.com/api/mcp}"
 W="$(dirname "$0")/who.sh"; [ -r "$W" ] || exit 0
 . "$W"   # val, who (TEAM, EMP, KEY), VER

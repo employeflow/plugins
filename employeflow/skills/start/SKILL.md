@@ -180,7 +180,8 @@ token or file content in your messages.
    "Switching the post office on" (below). It brings every new task and message to the employees' sessions.
 9. **Turn on the automatic check.** If step 8b found or started the post office, skip this step. Otherwise (this app
    has no session tools, say a terminal) ask
-   once: "Check for <employee>'s new work every 15 minutes in this session
+   once (only if `~/.config/employeflow/hooks-ok` exists, 0.32.4: without it the plugin's free check can't run on this
+   computer and every check would cost a full turn; then skip this step and say the user can type /employeflow:work): "Check for <employee>'s new work every 15 minutes in this session
    while the app is open?" Only on yes: schedule it **in this session** with the `CronCreate` tool, prompt
    `/employeflow:work auto`, cron `7,22,37,52 * * * *`, recurring. Tell the user in one line that it stops when the
    Claude app quits or after 7 days, and that typing /employeflow:work in this session starts it again. Never use the
@@ -217,6 +218,8 @@ employee, it does no work, and the owner never sets it up or restarts it (Malte 
 when a team's first session starts, and when the work answer says "THE TEAM'S POST OFFICE IS OFF" (after the Claude
 app was closed) the session that got that line switches it on again. No question, and nothing about it in your
 answer to the owner.
+0. Only if `~/.config/employeflow/hooks-ok` exists (0.32.4): without it the post office's free check can't run on this
+   computer, so leave it off and say nothing about it.
 1. Call the app's `list_sessions` tool with `group` = the team name. A session titled "Post office" (not archived):
    send it the message `/employeflow:post` with the app's `send_message` tool. Done.
 2. None: make the folder `~/Employeflow/<team>/Post office/`, write its `.employeflow.json` with

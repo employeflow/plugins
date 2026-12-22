@@ -74,7 +74,7 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.32.3"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.32.4"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -381,6 +381,11 @@ If the user wants this employee's work done without asking each time, offer to c
 Never use the app's scheduled tasks for it: they open a new session for every run, and an employee's work belongs in
 that employee's session. Create it only when the user asks for it or agrees to it, and only once per session (check
 `CronList` first). Never set up anything else that runs on its own.
+Only if `~/.config/employeflow/hooks-ok` exists (0.32.4, fail closed): the plugin writes it whenever a session opens, so
+it proves the free check runs on this computer. Without it every 15-minute run would cost a full turn: offer nothing,
+and say the user can type /employeflow:work here whenever they want. In a run the schedule started
+(`/employeflow:work auto`) when that file is missing: delete this session's `/employeflow:work auto` jobs with
+`CronList` and `CronDelete`, say "Automatic checks are off on this computer: their free check can't run here.", and stop.
 
 ## Never
 - Never send, post, publish, pay, book or delete anything outside Employeflow beyond what your level allows (see
