@@ -38,11 +38,17 @@ OPEN=$(grep -F "__employeflow_" "$TP" | awk '
     }
   }
   END { print (open == "" ? "-" : open) }')
+# 0.33 point 5 (Malte 21 Dec: "fully automatic, nobody types done"): while the team's work titles are on (this session's wt
+# flag), work done by message is no longer asked about: the portal hands it in by itself from the turn's result line when
+# the turn wrote files or pushed (marked "handed in by itself", one click hides it). With titles OFF (the default for new
+# teams since 21 Dec, to save usage) there is no result line, so nothing could hand itself in: then the 0.31.5 reminder
+# below still asks once, as before. Only a STARTED task is always asked about, because a task needs its own result.
 # 0.31.5 (Malte 17 Dec: "I hope every single result is also being reported … I can only see 3"): most work comes by message,
 # not as a task, and nobody was reminded then. Only for a team whose portal says so (this session's hi flag): when files were
 # saved or changes pushed since the last hand-in, ask ONCE; again only after new work and an hour. Nothing is sent.
 if [ "$OPEN" = "-" ]; then
   D="$HOME/.config/employeflow"; [ -e "$D/hi-$SID" ] || exit 0
+  [ -e "$D/wt-$SID" ] && exit 0   # 0.33: titles on = the portal hands it in by itself from the result line
   R=$(LC_ALL=C grep -F -e '"name":"Write"' -e '"name":"Edit"' -e '"name":"MultiEdit"' -e 'git push' -e '__employeflow_' "$TP" | LC_ALL=C awk '
     /"type":"assistant"/ && /"type":"tool_use"/ { rest = $0
       while (match(rest, /"type":"tool_use","id":"[A-Za-z0-9_-]*","name":"[A-Za-z0-9_.:-]*"/)) {

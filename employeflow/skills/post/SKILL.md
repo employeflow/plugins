@@ -26,12 +26,12 @@ session.)
 2. **Who has a session.** Call `employeflow_my_teams` and take this team's employees. Call the app's `list_sessions`
    tool with `group` = the team name. An employee whose name is exactly the title of one of those sessions (not
    archived) has a session; remember that session's id. Compare without upper and lower case, an emoji in front and
-   anything after a dash: "👑 BOSS — Our team" is Boss. Two that fit: take the one used last, never a side chat. Write
+   anything after a dash or a " · ": "👑 BOSS — Our team" is Boss, "Lena · Inbox" is Lena. Two that fit: take the one used last, never a side chat. Write
    the employees' names as the team spells them, one per line, to
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.32.4"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.33.0"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
@@ -42,12 +42,12 @@ session.)
    /employeflow:work (this session is <employee>)."
    If a send fails, note it: that item comes again in 30 minutes by itself.
 4b. **A new hire** (an item of kind `hire`): the owner hired this employee in the portal and they have no session yet.
-   If a session titled exactly with their name is in the team's group after all (step 2), skip it. Otherwise set them
+   If a session with their name is in the team's group after all (step 2, the same comparison), skip it. Otherwise set them
    up, like the team lead's /employeflow:start does: make their folder `~/Employeflow/<team>/<employee>/` (the same
    folder rules as in the `start` skill) and write its `.employeflow.json` with full paths: `{ "team": "<team_id>",
    "team_name": "<team>", "as_employee": "<name>", "post_office_ready": true }`. Then start the session with the app's
    `start_session` tool: `initiation` "user_asked", `context` "fresh", `use_worktree` false, `cwd` = that folder,
-   `title` = the employee's name, `prompt` `/employeflow:start auto`, and as `background`: "Employeflow: this session
+   `title` = the employee's name · their job (for example "Lena · Inbox"), `prompt` `/employeflow:start auto`, and as `background`: "Employeflow: this session
    is <name> on the team <team>, hired by the owner in the portal and set up by the team's post office. Its folder's
    .employeflow.json says who it is." If the app has no `start_session` tool, say one line instead: "<name> was hired:
    open a new Code session in ~/Employeflow/<team>/<name> and type /employeflow:start." Don't add them to the seats

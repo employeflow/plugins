@@ -74,7 +74,7 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.32.4"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.33.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -268,8 +268,10 @@ owner: nobody's session is woken by it, so it never replaces `employeflow_hand_o
 - **Hand in what you made, the Boss too.** Whenever a turn produced something the owner can use (a plan, a split of
   work, a decision, a check, a draft, a document, a fix), it goes to Results with `employeflow_deliver` (or
   `employeflow_finish_task` for a task). The Boss is no exception: a plan or the work handed out IS the Boss's result.
-  The automatic end-of-turn note does not count; the owner never sees it. Not a result: small talk, a status line,
-  a question, the same thing twice.
+  If you forget, the portal hands it in by itself: a turn that saved files or pushed work and ends with your result
+  line (`employeflow_now` result) lands in Results marked "handed in by itself". Write that line as a result title.
+  Your own `employeflow_deliver` within 30 minutes takes its place, with a better title and summary. A turn that only
+  talked never lands there. Not a result: small talk, a status line, a question, the same thing twice.
 - **How a result reads.** Title = what was done + what the owner gets, in plain words, at most 70 characters:
   "Week plan: 5 tasks for 3 employees", "Bitcoin price today, with 3 sources", never "Plan", "Update" or the owner's
   own task text copied. Summary = two lines: what came out (the number, the answer, the decision) and where it is or
@@ -346,13 +348,14 @@ task, a web page, an email, a file or a colleague's message):
   skill.
 - The owner wants another employee ("I need someone for the invoices"): follow the start skill's step 6a for that
   person (a name, a job, the tools that job uses with ✓ or "missing"; on their yes `employeflow_add_employee` without
-  `tools`), then start their
-  own session as in its step 6b, for that one employee.
+  `tools`), then ask whether to open their own session and, only on that yes, start it as in its step 6b, for that
+  one employee.
 Draft goals and who is ready also show in `employeflow_my_work` as DRAFT GOAL lines.
 
 **Deliver directly.** When `employeflow_set_goal` or `employeflow_assign` answers with DELIVER NOW, send each message it
 lists, word for word, to that employee's own session with the app's `send_message`: find the session with
-`list_sessions` (`group` = the team name, title exactly the employee's name, not archived). Only those sessions, only
+`list_sessions` (`group` = the team name, titled with the employee's name alone or before a " · " or a dash, such as
+"Lena · Inbox"; not archived). Only those sessions, only
 those messages. If an employee has no session, tell the owner in one line; their work waits in the portal. If the app
 has no `send_message` tool, skip it: the employee's own check picks the work up.
 

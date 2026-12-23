@@ -66,8 +66,8 @@ plus three things, because it works by itself every day:
   `employeflow_prefs`), not a position change. Her daily round gets the owner's standing preferences with it. Same
   rules as there: a wish that would break a legal line (no opt-out line, "just send it", unproven claims) is not saved.
 
-**2 · It introduces itself.** Start its own session exactly as the start skill's step 6b says, for this one
-employee. Its first run (the role's "First day") introduces it, names the one connection and checks it.
+**2 · It introduces itself.** Ask the owner first, as the start skill's step 6b says (a yes to hiring is not a yes
+to opening a session), and only on that yes start its own session the same way, for this one employee. Its first run (the role's "First day") introduces it, names the one connection and checks it.
 
 **3 · It does the job.** Tell the owner in one line where they'll see it: "Max reports to you every Monday; whatever
 he wants to do waits in your approvals, just ask me 'what's waiting?'".
