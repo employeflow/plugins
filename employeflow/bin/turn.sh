@@ -97,6 +97,40 @@ if [ "$MODE" = start ]; then
           esac
         fi
       fi
+      # 0.35 (Malte 25 Dec, folder job stage 3: "the switch for an employee's own notes, off by default and never for teams with
+      # professional secrecy"). Own notes = .md/.txt files in this folder outside skills/, never hidden, never a *.folder-<date>
+      # copy, at most 50. This script finds them by itself (no model, no tokens). Switch off: only how many, when that changed.
+      # Switch on (the owner, per employee): also the text of each new or changed note (at most 10 per turn, 20 KB each).
+      case "$A" in *'"sk_notes":"on"'*) NM=on ;; *'"sk_notes":"count"'*) NM=count ;; *) NM="" ;; esac
+      if [ -n "$NM" ]; then
+        NL=$(cd "$KD" 2>/dev/null && find . -maxdepth 3 -type f \( -name '*.md' -o -name '*.txt' \) ! -path './skills/*' ! -path '*/.*' ! -name '*.folder-*' 2>/dev/null | sed 's|^\./||' | grep -v '[^A-Za-z0-9 _./-]' | LC_ALL=C sort | head -n 50)
+        NC=$(printf '%s\n' "$NL" | grep -c .)
+        KNC=$(printf '%s' "$A" | sed -n 's/.*"sk_nc":\(-\{0,1\}[0-9][0-9]*\).*/\1/p' | head -n 1)
+        if [ "$NM" = count ]; then
+          [ "$NC" != "$KNC" ] && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" -m 5 >/dev/null 2>&1
+        else
+          KNH=$(printf '%s' "$A" | sed -n 's/.*"sk_nh":"\([^"\\]*\)".*/\1/p' | head -n 1)
+          set --; NU=0; NH=""; OIFS=$IFS
+          IFS='
+'
+          for NP in $NL; do
+            IFS=$OIFS
+            GH=$(tr -d '\r' < "$KD/$NP" | awk '{a[NR]=$0} END{n=NR; while(n>0 && a[n] ~ /^[ \t]*$/) n--; for(i=1;i<=n;i++) print a[i]}' | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16)
+            [ ${#GH} -eq 16 ] || continue
+            NH="$NH;$NP=$GH"
+            case ";$KNH;" in *";$NP=$GH;"*) continue ;; esac
+            [ $NU -ge 10 ] && continue
+            set -- "$@" --data-urlencode "q$NU=$NP" --data-urlencode "h$NU=$GH"
+            SZ=$(wc -c < "$KD/$NP" 2>/dev/null | tr -d ' ')
+            if [ "${SZ:-0}" -le 20000 ]; then set -- "$@" --data-urlencode "c$NU@$KD/$NP"; else set -- "$@" --data-urlencode "z$NU=1"; fi
+            NU=$((NU+1))
+          done
+          IFS=$OIFS
+          if [ "${NH#;}" != "$KNH" ] || [ "$NC" != "$KNC" ]; then
+            ask --data-urlencode "event=notes" --data-urlencode "n=$NC" --data-urlencode "all=$NL" --data-urlencode "u=$NU" "$@" -m 10 >/dev/null 2>&1
+          fi
+        fi
+      fi
     fi
   fi
   # 0.31 (Malte 5 Dec: "/employeflow:work to update doesn't work"): the portal compares THIS plugin's real version (VER,
