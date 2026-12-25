@@ -14,6 +14,8 @@
 #         0.31.3 (Malte 15 Dec: "I can see if he uses it"): ONLY for a team whose portal says so at the turn's start (sk_fp in
 #         its answer; this session's sk flag), a skill FILE the turn opened in the employee's own skills folder counts like
 #         a skill opened by name: its name and how often, never its text.
+#         0.34 (Malte 25 Dec, folder job stage 2): at the start, the dashboard's own files in the employee's folder are
+#         compared with the portal's fingerprints (below); only a changed or deleted one is reported, never another file.
 # It uses the same count-only key as the free check. Any doubt (no folder file or seat, no key, no answer): it does nothing.
 # It never blocks or changes anything: it always exits 0 and prints nothing.
 MODE="$1"
@@ -51,6 +53,50 @@ if [ "$MODE" = start ]; then
       HFP=$(sed -n 's/.*"fp"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' "$KD/skills/.employeflow-skills.json" 2>/dev/null | head -n 1)
       if [ "$HFP" = "$KFP" ]; then K="Employeflow: your skills from the dashboard are listed in $KS/skills/INDEX.md. Read it before a task if you have not read it in this conversation, and use the ones that fit."
       else K="Employeflow: the owner changed your skills in the dashboard. Before the work, call employeflow_my_skills (team $TEAM, as_employee $EK) and do what it says; the files go into $KS/skills/, never into a project folder. Then read skills/INDEX.md there and use the ones that fit."; fi
+      # 0.34 (Malte 25 Dec, folder job stage 2: "Until I say yes, the employee works with the dashboard's version, and the changed
+      # file is kept safely next to it"). The portal lists the dashboard's own files in this folder with a short fingerprint
+      # each; this script compares them by itself (no model, no tokens), and only those paths: never a file the employee made.
+      # Line ends and blank lines at the end don't count. A changed or deleted one is reported (the changed text too, unless
+      # the team works under professional secrecy or it is over 100 KB). On the portal's ok the changed copy is moved next to
+      # the original as <name>.folder-<date>, and Claude fetches the dashboard's version before the work.
+      FF=$(printf '%s' "$A" | sed -n 's/.*"sk_files":"\([^"\\]*\)".*/\1/p' | head -n 1)
+      if [ -n "$HFP" ] && [ "$HFP" = "$KFP" ] && [ -n "$FF" ]; then
+        NT=""; case "$A" in *'"sk_notext":true'*) NT=1 ;; esac
+        STAMP=$(date +%Y%m%d-%H%M); FN=0; FL=""; MV=""; OIFS=$IFS
+        set --
+        IFS=';'
+        for E in $FF; do
+          IFS=$OIFS
+          FP0=${E%%=*}; FH0=${E#*=}
+          case "$FP0" in skills/*) ;; *) continue ;; esac
+          case "$FP0" in *..*|*[!A-Za-z0-9/._-]*) continue ;; esac
+          F0="$KD/$FP0"
+          if [ -f "$F0" ]; then
+            GH=$(tr -d '\r' < "$F0" | awk '{a[NR]=$0} END{n=NR; while(n>0 && a[n] ~ /^[ \t]*$/) n--; for(i=1;i<=n;i++) print a[i]}' | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16)
+            [ ${#GH} -eq 16 ] || continue
+            [ "$GH" = "$FH0" ] && continue
+            KN="${FP0%.md}.folder-$STAMP"; case "$FP0" in *.md) KN="$KN.md" ;; esac
+            set -- "$@" --data-urlencode "p$FN=$FP0" --data-urlencode "s$FN=changed" --data-urlencode "h$FN=$GH" --data-urlencode "k$FN=$KN"
+            SZ=$(wc -c < "$F0" 2>/dev/null | tr -d ' ')
+            [ -z "$NT" ] && [ "${SZ:-0}" -le 100000 ] && set -- "$@" --data-urlencode "c$FN@$F0"
+            MV="$MV$FP0|$KN
+"
+          else
+            set -- "$@" --data-urlencode "p$FN=$FP0" --data-urlencode "s$FN=deleted"
+          fi
+          FN=$((FN+1)); FL="$FL, ${FP0#skills/}"
+          [ $FN -ge 10 ] && break
+        done
+        IFS=$OIFS
+        if [ $FN -gt 0 ]; then
+          R=$(ask --data-urlencode "event=folder" --data-urlencode "n=$FN" "$@" -m 5)
+          case "$R" in *'"ok":true'*)
+            printf '%s' "$MV" | while IFS='|' read -r M1 M2; do
+              [ -n "$M1" ] && [ -f "$KD/$M1" ] && [ ! -e "$KD/$M2" ] && mv "$KD/$M1" "$KD/$M2" 2>/dev/null; done
+            K="Employeflow: a file the dashboard gave you was changed or deleted in this folder (${FL#, }). The changed copy is kept next to it for the owner, who decides in the dashboard which version counts. Before the work, call employeflow_my_skills (team $TEAM, as_employee $EK) and write what it gives into $KS/skills/, so you work with the dashboard's version. Never use a file named *.folder-<date>. Then read skills/INDEX.md there and use the ones that fit." ;;
+          esac
+        fi
+      fi
     fi
   fi
   # 0.31 (Malte 5 Dec: "/employeflow:work to update doesn't work"): the portal compares THIS plugin's real version (VER,

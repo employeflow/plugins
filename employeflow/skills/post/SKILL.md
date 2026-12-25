@@ -14,8 +14,8 @@ Keep it short: the user rarely reads this session. Never repeat a key, token or 
 
 ## One run
 (`/employeflow:post auto` is the same run, started by the schedule. When nothing is new, the plugin stops that run
-before Claude starts, so it costs almost nothing; once an hour it lets one run through anyway, so step 2 refreshes who has a
-session.)
+before Claude starts, so it costs nothing; once a day it lets one run through anyway, so step 2 refreshes who has a
+session. A new employee session adds itself to the list when it opens.)
 0. **Only where the free check runs** (0.32.4). In a run the schedule started (`/employeflow:post auto`): if the file
    `~/.config/employeflow/hooks-ok` does not exist, the plugin's hooks don't run on this computer (often Windows
    without Git for Windows), so nothing stops an empty run and every minute would cost a full turn. Delete every
@@ -31,7 +31,7 @@ session.)
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.33.0"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.34.0"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
@@ -40,7 +40,8 @@ session.)
    "task #<id>: <text>", a chat message as "message from <from>: <text>", a colleague question as
    "question from <from>: <text>", a skills change as "skills: <text>", the owner's decision as "decision: <text>", a colleague's answer as "answer from <from>: <text>", a goal to get ready for as "goal: <text>", a goal that started as "goal started: <text>". End it with: "Do it now: same steps as
    /employeflow:work (this session is <employee>)."
-   If a send fails, note it: that item comes again in 30 minutes by itself.
+   If a send fails, note it: that item comes again in 30 minutes by itself (at most three times; then it waits in the
+   portal, the employee's own session finds it when it opens, and the owner can start it again).
 4b. **A new hire** (an item of kind `hire`): the owner hired this employee in the portal and they have no session yet.
    If a session with their name is in the team's group after all (step 2, the same comparison), skip it. Otherwise set them
    up, like the team lead's /employeflow:start does: make their folder `~/Employeflow/<team>/<employee>/` (the same

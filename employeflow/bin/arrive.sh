@@ -18,6 +18,16 @@ W="$(dirname "$0")/who.sh"; [ -r "$W" ] || exit 0
 case "$(val source)" in startup|resume) ;; *) exit 0 ;; esac   # not after /clear or a summary: that session is already at work
 who || exit 0
 case "$EMP" in *\\*) exit 0 ;; esac
+# 24 Dec (Malte, job 3): this employee now has a session on this computer: if the team's post office keeps its list here,
+# the name goes on it at once (free), so the post office brings their work without waiting for its daily refresh.
+# Names only, never a key; only a list that exists (no list = no post office here, and no file is made).
+SF="$HOME/.config/employeflow/seats-$TEAM.txt"
+# The list keeps its own time, so its daily refresh comes when it would have.
+if [ -f "$SF" ] && [ -w "$SF" ] && ! grep -F -x -i -q -- "$EMP" "$SF" 2>/dev/null; then
+  T="$SF.t$$"; touch -r "$SF" "$T" 2>/dev/null
+  if [ -s "$SF" ] && [ -n "$(tail -c 1 "$SF")" ]; then printf '\n%s\n' "$EMP" >> "$SF"; else printf '%s\n' "$EMP" >> "$SF"; fi
+  [ -f "$T" ] && touch -r "$T" "$SF" 2>/dev/null; rm -f "$T"
+fi
 OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 6 -G -w '\n%{http_code}' -H @- --data-urlencode "as_employee=$EMP" --data-urlencode "v=$VER" "$URL?peek=1" 2>/dev/null) || exit 0
 [ "$(printf '%s' "$OUT" | tail -n 1)" = 200 ] || exit 0
 N=$(printf '%s' "$OUT" | sed -n 's/.*"waiting"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)

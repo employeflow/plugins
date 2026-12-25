@@ -55,9 +55,12 @@ KF=""; [ -n "$TEAM" ] && KF="$HOME/.config/employeflow/peek-$TEAM.key"
     # no file or no name yet: let the run go ahead, it writes the file
     SF="$HOME/.config/employeflow/seats-$TEAM.txt"
     [ -r "$SF" ] || exit 0
-    # once an hour the run goes ahead anyway, so the post office rewrites the seats file from the app's sessions and a
-    # closed or archived employee session stops looking connected (Elliot, 3 Nov: the empty minutes never refresh it)
-    [ -n "$(find "$SF" -mmin +60 2>/dev/null)" ] && exit 0
+    # once a DAY the run goes ahead anyway, so the post office rewrites the seats file from the app's sessions and a
+    # closed or archived employee session stops looking connected (Elliot, 3 Nov: the empty minutes never refresh it).
+    # 24 Dec (Malte, job 3: "what the post office costs when nothing is waiting, as close to zero as you can"): it was once an
+    # hour, 24 paid turns a day for nothing. A new employee session adds itself (arrive.sh), and every run that does go
+    # through (something waiting) refreshes the list anyway, so a day is only the safety net.
+    [ -n "$(find "$SF" -mmin +1440 2>/dev/null)" ] && exit 0
     set --
     while IFS= read -r N || [ -n "$N" ]; do [ -n "$N" ] && set -- "$@" --data-urlencode "as_employee=$N"; done < "$SF"
     # no employee session yet (the post office wrote an empty file): nothing to deliver, free; the hourly run looks again
