@@ -83,7 +83,10 @@ KF=""; [ -n "$TEAM" ] && KF="$HOME/.config/employeflow/peek-$TEAM.key"
     done
     idle "$OUT"
   elif [ -n "$EMP" ]; then
-    OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -G -w '\n%{http_code}' -H @- --data-urlencode "as_employee=$EMP" "$URL?$QS") || exit 0
+    # 0.35.1 (Malte 26 Dec: "every employee session that already exists runs its own free check"): chk=1 tells the portal
+    # that this employee's own scheduled check looked just now (a time only), so the dashboard can say whether new tasks
+    # reach this employee. The session-start hook never says it.
+    OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -G -w '\n%{http_code}' -H @- --data-urlencode "as_employee=$EMP" "$URL?$QS&chk=1") || exit 0
   else
     OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -w '\n%{http_code}' -H @- "$URL?$QS") || exit 0
   fi

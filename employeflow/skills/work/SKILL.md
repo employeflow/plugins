@@ -74,9 +74,9 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.35.0"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.35.1"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
-from `.claude/.employeflow-lock.json`, or `""` when it isn't there. When `employeflow_my_work` starts with "ACCESS
+from `.claude/.employeflow-lock.json`, or `""` when it isn't there (the Boss's folder sends `access_fp` too). When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
 step 5b (the lock) before the work.
 
@@ -224,10 +224,8 @@ waiting, don't ask again.
    example: "2 tasks done, 1 NOT reported (nicht gemeldet): the portal said HTTP 400 nothing accepted.
    Result file: ~/Employeflow/<team>/Tom/results/tom-video-4-cut-2026-10-20.md".
 
-7. **Keep the check running** (the same gap as the post office, Elliot 3 Nov): only when the user typed this (not
-   `/employeflow:work auto`), the team has no post office (no session titled "Post office" in the team's group) and
-   `CronList` shows no `/employeflow:work auto` job in this session: ask once whether to check every 15 minutes again,
-   and on yes create it as in "Checking automatically" below.
+7. **Your own check.** When the work answer ends with "YOUR OWN CHECK FOR NEW WORK IS OFF", switch it on as the last
+   step, as "Your own check" below says (no question).
 
 Respect the team goals shown in the work: when a task belongs to a goal, keep that goal in mind.
 
@@ -235,8 +233,8 @@ Respect the team goals shown in the work: when a task belongs to a goal, keep th
 When a colleague should DO a piece of the work (research, a quote, posts), that's a hand-off ("Handing your result
 on" above), not a question. When a task needs a colleague's answer (a fact, a date, a yes), ask them with
 `employeflow_ask_colleague` (`to`: their exact name; in the
-`message`: who you are, what you need and by when). It shows in the owner's Team Chat, and the post office brings it
-to their session. A QUESTION from a colleague in `employeflow_my_work`: answer it with `employeflow_answer_colleague`
+`message`: who you are, what you need and by when). It shows in the owner's Team Chat, and their session's own check brings it
+to them. A QUESTION from a colleague in `employeflow_my_work`: answer it with `employeflow_answer_colleague`
 (its id). An ANSWER to your own question comes back the same way; use it, and note what you learned in `NOTES.md`.
 Real needs of a task only, never chatter, and never to pass on work the owner did not ask for. In an older
 whole-team folder, or when those tools aren't there, message the colleague's session directly with the app's
@@ -258,10 +256,10 @@ owner: nobody's session is woken by it, so it never replaces `employeflow_hand_o
 - **Goals.** In the team lead's session (or as the goal's owner): when finished work moves a team goal, report it with
   `employeflow_goal_progress` (the goal id from the work, `done` = the real total so far if the goal counts something,
   and one line on what moved it). Never a guess.
-- **Get ready for a goal.** "GET READY · goal <id>" in the work (or "goal: …" from the post office) means the owner is
+- **Get ready for a goal.** "GET READY · goal <id>" in the work means the owner is
   setting up a goal with you on it. Send ONE line with your plan for it: `employeflow_goal_progress` with that
   `goal_id`, `plan: true` and the plan as `note`. Don't start before the owner says start.
-- **Your goal.** "YOUR GOAL · <id>" (or "goal started: …" from the post office): the owner started a goal you are on.
+- **Your goal.** "YOUR GOAL · <id>": the owner started a goal you are on.
   No task comes for it by itself. When nothing else is waiting, prepare and start your part (your plan), ask the owner
   or a colleague when you need something, and report real progress with `employeflow_goal_progress`.
 - **Finished work that was not a task** (for example something made in a chat with the owner, a check, a release, a
@@ -363,36 +361,52 @@ lists, word for word, to that employee's own session with the app's `send_messag
 those messages. If an employee has no session, tell the owner in one line; their work waits in the portal. If the app
 has no `send_message` tool, skip it: the employee's own check picks the work up.
 
-## The post office is off
-The work answer starts with "THE TEAM'S POST OFFICE IS OFF" (the Claude app was closed, so the team's post office
-stopped): before the work, switch it on as the start skill's "Switching the post office on" says. No question, and
-nothing about it in your answer: the owner never deals with the post office. Only the session that got this line does
-it, once.
+## Your own check
+Every employee's session checks for its own new work, in this session, with the `CronCreate` tool (Malte 26 Dec 2026).
+There is no post office any more. It switches itself on, without a question, when the work answer ends with "YOUR OWN
+CHECK FOR NEW WORK IS OFF", when Employeflow says "your own check for new tasks is off", after "/employeflow:work wake",
+and in /employeflow:start (step 9). Only in one employee's session (its folder's `.employeflow.json` names `as_employee`,
+or the session works for one employee); never in a whole-team session or the old post office. Do it after the work, as
+the last step, so the owner's work never waits for it.
+1. Only if `~/.config/employeflow/hooks-ok` exists (fail closed: without the plugin's free check every run would cost a
+   full turn). Missing: switch nothing on and say nothing.
+2. Only if the owner has not stopped it: `test -e ~/.config/employeflow/nochk-<team_id>-"$(printf '%s' '<employee>' | tr -c 'A-Za-z0-9' '_')"`
+   must fail. The file exists: switch nothing on and say nothing.
+3. `CronList`. Exactly one job with the prompt `/employeflow:work auto`: keep it, done (nothing to say). Two or more:
+   delete all but one with `CronDelete`. Never two checks in one session.
+4. None: `CronCreate` with prompt `/employeflow:work auto` (exactly this: the word `auto` lets the plugin check the
+   portal first, so a check with nothing waiting stops before Claude starts and uses none of the owner's plan), cron
+   `*/2 * * * *`, recurring.
+5. Right after creating it, tell the owner in one plain line, in their language, word for word: "I now check for new
+   tasks every 2 minutes while the Claude app is open; a check that finds nothing costs nothing. To stop it, tell me
+   "stop checking"." German: „Ich schaue jetzt alle 2 Minuten nach neuen Aufgaben, solange die Claude-App offen ist;
+   ein Blick ohne Neues kostet nichts. Wenn du das nicht willst, sag mir „hör auf nachzuschauen“.“ Nothing more about it.
+"stop checking" (or the same in other words, from the owner in this chat): delete this session's `/employeflow:work auto`
+jobs (`CronList`, `CronDelete`), write the empty file `: > ~/.config/employeflow/nochk-<team_id>-"$(printf '%s' '<employee>' | tr -c 'A-Za-z0-9' '_')"`,
+and say in one line: "Stopped. New tasks for <employee> now wait in your dashboard until you write to me here." Only the
+owner's own words "check for new tasks again" (or the same) delete that file and switch it on again (steps 3 to 5).
+If there is no `CronCreate` tool (a terminal): skip it; the owner types /employeflow:work in this session when they want.
+Never use the app's scheduled tasks for it (they open a new session for every run, and this employee's work belongs in
+this session), and never set up anything else that runs on its own. It stops when the Claude app quits and after 7 days;
+the next message to any employee switches it on again.
+In a run the schedule started (`/employeflow:work auto`) when `hooks-ok` is missing: delete this session's
+`/employeflow:work auto` jobs, say "Automatic checks are off on this computer: their free check can't run here.", and stop.
 
-## New work delivered by the post office
-A message "New from your Employeflow portal for <employee>: …" comes from the team's post office: do it right away,
-with the steps of one run above (it is the same work `employeflow_my_work` shows). A line "skills: …" in it means the
-skills changed: the run installs them (see "Your skills, handbook and permissions"). A line "decision: …" means
-the owner decided on something you asked: the run acts on it (see "Asking the owner first"). "question from …" and
-"answer from …" are your colleagues (see "Your colleagues"). "goal: …" means: get ready for a goal (see "Goals and
-finished work"); "goal started: …" means a goal you are on is live.
+## Waking your colleagues
+After the Claude app was restarted, every check is off. The first session the owner writes to wakes the others, so one
+message is enough for the whole team. Only when Employeflow names them ("wake your colleagues' sessions … for: Tom,
+Mia"), as the very last step, after the person's message and your own check:
+1. `list_sessions` with `group` = the team name (not archived). Each named employee's session is the one titled with
+   their name alone or before " · " or a dash (for example "Tom · Research").
+2. Send each of those sessions exactly the message `/employeflow:work wake` with `send_message`. Nothing else, and to
+   no other session.
+3. No session for someone, or the app has no `list_sessions` or `send_message` tool: skip them. Say nothing about the
+   waking to the owner unless they ask.
 
-## Checking automatically
-If the user wants this employee's work done without asking each time, offer to check **in this session** with the
-`CronCreate` tool (it runs while the app is open; it stops when the app quits and after 7 days, and typing
-/employeflow:work here starts it again):
-- prompt: `/employeflow:work auto` (exactly this: the word `auto` lets the plugin check the portal first, so a
-  run with nothing waiting stops before Claude starts and uses none of the user's plan)
-- cron: `7,22,37,52 * * * *` (every 15 minutes; only runs that find work use the user's Claude plan)
-
-Never use the app's scheduled tasks for it: they open a new session for every run, and an employee's work belongs in
-that employee's session. Create it only when the user asks for it or agrees to it, and only once per session (check
-`CronList` first). Never set up anything else that runs on its own.
-Only if `~/.config/employeflow/hooks-ok` exists (0.32.4, fail closed): the plugin writes it whenever a session opens, so
-it proves the free check runs on this computer. Without it every 15-minute run would cost a full turn: offer nothing,
-and say the user can type /employeflow:work here whenever they want. In a run the schedule started
-(`/employeflow:work auto`) when that file is missing: delete this session's `/employeflow:work auto` jobs with
-`CronList` and `CronDelete`, say "Automatic checks are off on this computer: their free check can't run here.", and stop.
+## "/employeflow:work wake" and new work from the old post office
+"/employeflow:work wake" comes from a colleague's session after a restart: do one run as usual; its last step switches on
+your own check. A message "New from your Employeflow portal for <employee>: …" comes from an older post office: do it
+right away with the steps of one run above (it is the same work `employeflow_my_work` shows).
 
 ## Never
 - Never send, post, publish, pay, book or delete anything outside Employeflow beyond what your level allows (see

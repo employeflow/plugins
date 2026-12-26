@@ -143,6 +143,16 @@ if [ "$MODE" = start ]; then
   case "$A" in *'"post_off":true'*)
     U="Employeflow: the team's post office is off (the Claude app was restarted), so new tasks are not reaching anyone. Answer the person's message first, as usual. Then, as the last step of this turn, switch it on as the start skill section Switching the post office on says: no question, and say nothing about it to the person." ;;
   esac
+  # 0.35.1 (Malte 26 Dec): no post office any more. This employee's own check (the session's "/employeflow:work auto", every 2
+  # minutes) is off: after a restart every one is. Switch it on after the person's message. The one session that won the wake
+  # (one per team and 5 minutes) also wakes its colleagues' sessions, so one message after a restart is enough for the team.
+  NK="$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"   # the owner said "stop checking" here
+  [ -e "$NK" ] || case "$A" in *'"check_off":true'*)
+    U="Employeflow: your own check for new tasks is off (the Claude app was restarted, or it never ran in this session). Answer the person's message first, as usual. Then, as the last step of this turn, switch it on as the work skill section Your own check says."
+    WK=$(printf '%s' "$A" | sed -n 's/.*"wake":"\([^"\\]*\)".*/\1/p' | head -n 1)
+    case "$WK" in *[\"\\\$\`]*) WK="" ;; esac   # it goes into a JSON string: never a quote, backslash, $ or backtick (the portal sends plain names only)
+    [ -n "$WK" ] && U="$U After that, wake your colleagues' sessions as the work skill section Waking your colleagues says, for: $WK." ;;
+  esac
   case "$A" in *'"update":true'*)
     LATEST=$(printf '%s' "$A" | sed -n 's/.*"latest":"\([0-9][0-9.]*\)".*/\1/p' | head -n 1)
     UM="$HOME/.config/employeflow/upd-$(date +%Y%m%d)"

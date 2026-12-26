@@ -12,6 +12,17 @@ so the employee's session lights up (the gray dot) and does it right away.
 
 Keep it short: the user rarely reads this session. Never repeat a key, token or file content.
 
+## Retired (0.35.1)
+From plugin 0.35.1 every employee's session checks for its own new work (Malte 26 Dec 2026), so the post office has
+nothing more to do: it never brings anything again (the portal gives it nothing, so its free check stops every run).
+When this skill runs (typed, or a scheduled `/employeflow:post auto` that got through):
+1. Delete this session's `/employeflow:post auto` jobs (`CronList`, `CronDelete`).
+2. Say once, in the person's language: "The post office isn't needed any more: each employee now checks for their own
+   new tasks. You can archive this session."
+3. Stop. Do nothing else from this skill, and never start, message or rename another session.
+
+The rest of this page is how the post office worked until 0.35.0, kept for reference only. Never follow it.
+
 ## One run
 (`/employeflow:post auto` is the same run, started by the schedule. When nothing is new, the plugin stops that run
 before Claude starts, so it costs nothing; once a day it lets one run through anyway, so step 2 refreshes who has a
@@ -31,7 +42,7 @@ session. A new employee session adds itself to the list when it opens.)
    `~/.config/employeflow/seats-<team_id>.txt` (replace the file; only names, nothing else). No employee has a
    session: write an empty file, say "No employee sessions yet: open a new Code session and type /employeflow:start."
    and stop.
-3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.35.0"`. If
+3. **What's new.** Call `employeflow_route` with `team`, `employees` = those names and `plugin_version: "0.35.1"`. If
    it answers that you must sign in, say "Employeflow isn't signed in: type /mcp, choose employeflow, then
    Authenticate." and stop.
 4. **Deliver.** For each employee in its `deliveries`, send ONE message to that employee's session with the app's
