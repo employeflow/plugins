@@ -162,11 +162,13 @@ token or file content in your messages.
    for each one instead (`open "claude://code/new?folder=<folder, url-encoded>&q=%2Femployeflow%3Astart%20auto"`)
    and tell the user to press Enter once in each. Then say in one line who was set up ("Lena, Jonas, Sara, Tom and Mia
    are being set up: each one names itself and joins <team> in a moment.").
-7. **Free automatic checks.** Only if `~/.config/employeflow/peek-<team_id>.key` does not exist yet: call
+7. **Free automatic checks.** First test the key this computer has, with one shell command (it prints one word and never
+   shows the key): `F=~/.config/employeflow/peek-<team_id>.key; K=$(head -n 1 "$F" 2>/dev/null); case "$K" in efp_*) case "$K" in *[!A-Za-z0-9_-]*) echo damaged ;; *) C=$(printf 'Authorization: Bearer %s\n' "$K" | curl -s -m 15 -o /dev/null -w '%{http_code}' -G -H @- "https://employeflow.com/api/mcp?peek=1"); case "$C" in 401) echo refused ;; 200|403) echo ok ;; *) echo unclear ;; esac ;; esac ;; "") echo missing ;; *) echo damaged ;; esac`.
+   Only on **missing**, **damaged** or **refused** (0.35.2, Elliot: a refused or damaged key must really be renewed here): call
    `employeflow_peek_key` with the team id and write the `peek_key` from its answer with one shell command (the key
    only goes into a private file; don't repeat it in your messages): `umask 077; mkdir -p ~/.config/employeflow &&
    printf '%s' '<peek_key>' > ~/.config/employeflow/peek-<team_id>.key`. One key serves every employee of the team, so
-   never ask for a new one when the file is there. Then check the file is there (`test -s ~/.config/employeflow/peek-<team_id>.key`).
+   on **ok** or **unclear** (no internet) never ask for a new one. Then check the file is there (`test -s ~/.config/employeflow/peek-<team_id>.key`).
    If the key could not be saved (the call or the write failed, or the write was not allowed), go on with the setup, but say this
    one line, word for word (Watson 18 Dec; the save can fail for other reasons than a refused permission, so the
    ending stays general): "I couldn't save the small file that lets this computer report to your dashboard, so the Spend

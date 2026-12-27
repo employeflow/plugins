@@ -9,7 +9,13 @@
 val() { printf '%s' "$IN" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1; }
 who() {
   CWD=$(val cwd); TEAM=""; EMP=""; KEY=""
-  F="$CWD/.employeflow.json"
+  # 0.35.2 (Elliot, point 5): a session opened in a subfolder of an employee's folder is that employee too: the nearest
+  # .employeflow.json in this folder or up to 5 folders above it decides (never above the home folder)
+  F="$CWD/.employeflow.json"; D="$CWD"; i=0
+  while [ -n "$D" ] && [ ! -r "$D/.employeflow.json" ] && [ "$i" -lt 5 ] && [ "$D" != "$HOME" ] && [ "$D" != "/" ]; do
+    D=$(dirname "$D"); i=$((i+1))
+  done
+  [ -n "$D" ] && [ -r "$D/.employeflow.json" ] && F="$D/.employeflow.json"
   if [ -n "$CWD" ] && [ -r "$F" ]; then
     grep -q '"post_office"[[:space:]]*:[[:space:]]*true' "$F" && return 1
     TEAM=$(sed -n 's/.*"team"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F-]\{36\}\)".*/\1/p' "$F" | head -n 1)

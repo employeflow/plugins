@@ -27,10 +27,22 @@ who || exit 0
 if [ "$MODE" = start ]; then
   P=$(printf '%s' "$IN" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' | head -n 1)
   # the scheduled checks are not work by themselves: the free check handles them, and a real run reports at its end
-  case "$P" in "/employeflow:work auto"*|"/employeflow:post auto"*) exit 0 ;; esac
+  # 0.35.2: a colleague's wake message is no turn of the owner either (the server would take it for him)
+  # 0.35.2 (Boss, after Elliot's gate 829ae53d): if the app closed before a turn's end could say "stop checking" changed,
+  # a scheduled or wake prompt says it now (the turn's start below always says it anyway)
+  case "$P" in "/employeflow:work auto"*|"/employeflow:post auto"*|"/employeflow:work wake"*)
+    S0=$(val session_id); case "$S0" in ""|*[!A-Za-z0-9-]*) exit 0 ;; esac
+    N0="$HOME/.config/employeflow/nk-$S0"
+    if [ -e "$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')" ]; then C0=1; else C0=0; fi
+    [ -e "$N0" ] && [ "$(cat "$N0" 2>/dev/null)" != "$C0" ] && { send --data-urlencode "event=stopmark" --data-urlencode "stopped=$C0"; printf '%s' "$C0" > "$N0" 2>/dev/null; }
+    exit 0 ;; esac
   SID=$(val session_id); case "$SID" in *[!A-Za-z0-9-]*) SID="" ;; esac
   [ -n "$SID" ] && rm -f "$HOME/.config/employeflow/live-$SID.txt" "$HOME/.config/employeflow/live-$SID.t" 2>/dev/null
-  A=$(ask --data-urlencode "event=start")
+  # 0.35.2: tell the portal whether the owner said "stop checking" in this session (its nochk file), so a restart never wakes it
+  NK0="$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"
+  if [ -e "$NK0" ]; then A=$(ask --data-urlencode "event=start" --data-urlencode "stopped=1"); else A=$(ask --data-urlencode "event=start"); fi
+  # remember what the turn's start said, so its end can tell a change made during the turn (Elliot's gate 829ae53d, point 2)
+  [ -n "$SID" ] && { if [ -e "$NK0" ]; then printf 1; else printf 0; fi > "$HOME/.config/employeflow/nk-$SID" 2>/dev/null; }
   WF="$HOME/.config/employeflow/wt-$SID"
   case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
   # 0.31.5, only when the portal says so for this team: hi = ask once to hand finished work in (done.sh); ts = report which
@@ -147,12 +159,16 @@ if [ "$MODE" = start ]; then
   # minutes) is off: after a restart every one is. Switch it on after the person's message. The one session that won the wake
   # (one per team and 5 minutes) also wakes its colleagues' sessions, so one message after a restart is enough for the team.
   NK="$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')"   # the owner said "stop checking" here
+  # 0.35.2 (the Boss, 27 Dec): ask only where the free check can really answer: this session was found by the same lookup the
+  # check uses (who.sh, above), and the check's key was not refused here the last time it looked (peek.sh leaves that note)
   [ -e "$NK" ] || case "$A" in *'"check_off":true'*)
-    U="Employeflow: your own check for new tasks is off (the Claude app was restarted, or it never ran in this session). Answer the person's message first, as usual. Then, as the last step of this turn, switch it on as the work skill section Your own check says."
-    WK=$(printf '%s' "$A" | sed -n 's/.*"wake":"\([^"\\]*\)".*/\1/p' | head -n 1)
-    case "$WK" in *[\"\\\$\`]*) WK="" ;; esac   # it goes into a JSON string: never a quote, backslash, $ or backtick (the portal sends plain names only)
-    [ -n "$WK" ] && U="$U After that, wake your colleagues' sessions as the work skill section Waking your colleagues says, for: $WK." ;;
+    U="Employeflow: your own check for new tasks is off (the Claude app was restarted, or it never ran in this session). Answer the person's message first, as usual. Then, as the last step of this turn, switch it on as the work skill section Your own check says." ;;
   esac
+  # 0.35.2 (the Boss, 27 Dec): the portal names colleagues to wake only after a real restart, after a few minutes' grace, never
+  # one that is working, each once; with or without this session's own check off
+  WK=$(printf '%s' "$A" | sed -n 's/.*"wake":"\([^"\\]*\)".*/\1/p' | head -n 1)
+  case "$WK" in *[\"\\\$\`]*) WK="" ;; esac   # it goes into a JSON string: never a quote, backslash, $ or backtick (the portal sends plain names only)
+  [ -n "$WK" ] && U="${U:+$U }After the person's message, wake your colleagues' sessions as the work skill section Waking your colleagues says, for: $WK."
   case "$A" in *'"update":true'*)
     LATEST=$(printf '%s' "$A" | sed -n 's/.*"latest":"\([0-9][0-9.]*\)".*/\1/p' | head -n 1)
     UM="$HOME/.config/employeflow/upd-$(date +%Y%m%d)"
@@ -185,7 +201,15 @@ if [ "$MODE" = live ]; then
   # what a tool gets or returns (the same names the turn's end already reports)
   SID=$(val session_id); case "$SID" in ""|*[!A-Za-z0-9-]*) exit 0 ;; esac
   # only when this turn's start learned that the team's switch is on (off = nothing is sent, Elliot d687d8e4)
-  [ -e "$HOME/.config/employeflow/wt-$SID" ] || exit 0
+  if [ ! -e "$HOME/.config/employeflow/wt-$SID" ]; then
+    # 0.35.2: switch off = no names at all, only a bare sign of life at most every 10 minutes, so a long turn counts as
+    # working and a restart doesn't wake this session
+    AT="$HOME/.config/employeflow/alive-$SID.t"
+    if [ -e "$AT" ]; then M=$(stat -f %m "$AT" 2>/dev/null || stat -c %Y "$AT" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 600 ] && exit 0; fi
+    : > "$AT" 2>/dev/null
+    ( send --data-urlencode "event=alive" & ) 2>/dev/null
+    exit 0
+  fi
   N=$(val tool_name); case "$N" in ""|*[!A-Za-z0-9_.:-]*) exit 0 ;; esac
   if [ "$N" = Skill ]; then K=$(val skill); case "$K" in *[!A-Za-z0-9_.:-]*) K="" ;; esac; [ -n "$K" ] && N="Skill|$K"; fi
   LF="$HOME/.config/employeflow/live-$SID.txt"; printf '%s\n' "$N" >> "$LF" 2>/dev/null || exit 0
@@ -205,6 +229,13 @@ if [ "$MODE" = live ]; then
 fi
 [ "$MODE" = stop ] || exit 0
 SID=$(val session_id); case "$SID" in ""|*[!A-Za-z0-9-]*) ;; *) rm -f "$HOME/.config/employeflow/live-$SID.txt" "$HOME/.config/employeflow/live-$SID.t" 2>/dev/null ;; esac
+# 0.35.2 (Elliot's gate 829ae53d, point 2): "stop checking" is written DURING the turn. If it changed since the turn's start,
+# say it now, once, so the owner's last message counts (otherwise only his next message would tell the portal)
+NS="$HOME/.config/employeflow/nk-$SID"
+if [ -n "$SID" ] && [ -e "$NS" ]; then
+  if [ -e "$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')" ]; then NC=1; else NC=0; fi
+  [ "$(cat "$NS" 2>/dev/null)" != "$NC" ] && { send --data-urlencode "event=stopmark" --data-urlencode "stopped=$NC"; printf '%s' "$NC" > "$NS" 2>/dev/null; }
+fi
 TP=$(val transcript_path); [ -r "$TP" ] || exit 0
 # 0.28.1: read only the transcript's end (the last 64 to 128 MB) (a turn always sits at its end; a 1 GB transcript took longer than the
 # hook may run, so nothing was sent). A turn whose start lies before that window is not reported (never guessed).

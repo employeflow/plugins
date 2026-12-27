@@ -74,7 +74,7 @@ say once at the end: "Tip: type /employeflow:start to give each employee its own
 a line from Employeflow's own hook in this session that names `team` and `as_employee`, use those two (this session is
 that employee; its own files live in `~/Employeflow/<team name>/<employee>/`). Without either, say
 "Type /employeflow:start to make this session one of your employees." and stop. Always pass
-`plugin_version: "0.35.1"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
+`plugin_version: "0.35.2"` to `employeflow_my_work`, and in an employee's folder also `skills_fp`: the `fp` from
 `skills/.employeflow-skills.json` in that folder, or `""` when the file isn't there, and `access_fp`: the `access_fp`
 from `.claude/.employeflow-lock.json`, or `""` when it isn't there (the Boss's folder sends `access_fp` too). When `employeflow_my_work` starts with "ACCESS
 changed", or the owner's connectors this session sees differ from the `connectors` in that file, do the start skill's
@@ -393,9 +393,10 @@ In a run the schedule started (`/employeflow:work auto`) when `hooks-ok` is miss
 `/employeflow:work auto` jobs, say "Automatic checks are off on this computer: their free check can't run here.", and stop.
 
 ## Waking your colleagues
-After the Claude app was restarted, every check is off. The first session the owner writes to wakes the others, so one
-message is enough for the whole team. Only when Employeflow names them ("wake your colleagues' sessions … for: Tom,
-Mia"), as the very last step, after the person's message and your own check:
+After the Claude app was restarted, every check is off. Employeflow names the colleagues whose check is really gone (a few
+minutes after a restart, never one that is working, each only once), so one message is enough for the whole team. Only
+when Employeflow names them ("wake your colleagues' sessions … for: Tom, Mia", at the start of a turn or as the work
+answer's last step), as the very last step, after the person's message and your own check:
 1. `list_sessions` with `group` = the team name (not archived). Each named employee's session is the one titled with
    their name alone or before " · " or a dash (for example "Tom · Research").
 2. Send each of those sessions exactly the message `/employeflow:work wake` with `send_message`. Nothing else, and to
@@ -404,8 +405,9 @@ Mia"), as the very last step, after the person's message and your own check:
    waking to the owner unless they ask.
 
 ## "/employeflow:work wake" and new work from the old post office
-"/employeflow:work wake" comes from a colleague's session after a restart: do one run as usual; its last step switches on
-your own check. A message "New from your Employeflow portal for <employee>: …" comes from an older post office: do it
+"/employeflow:work wake" comes from a colleague's session after a restart. Keep it as small as possible: switch on your own
+check as "Your own check" says, and stop there, without calling `employeflow_my_work` and without a word to the owner. Your
+check picks up any waiting work within 2 minutes, for free when nothing is waiting. A message "New from your Employeflow portal for <employee>: …" comes from an older post office: do it
 right away with the steps of one run above (it is the same work `employeflow_my_work` shows).
 
 ## Never

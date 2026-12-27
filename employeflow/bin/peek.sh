@@ -6,8 +6,9 @@
 # prompt passes untouched and is never sent anywhere. Typing /employeflow:work by hand
 # is never stopped.
 # It uses only the count-only key /employeflow:start stored for this folder's team
-# (~/.config/employeflow/peek-<team>.key, efp_...). No key, or any doubt (no clear answer
-# from the portal), and the prompt simply goes ahead: Claude does the check itself.
+# (~/.config/employeflow/peek-<team>.key, efp_...). Since 0.35.2 an employee's own check FAILS CLOSED: no key, a refused
+# key, no internet or no clear answer stops the prompt with one plain line (free), see below. (The post office's
+# "/employeflow:post auto" still lets the prompt go ahead on any doubt.)
 # 0.10.1: the old 0.1 connect-code path (efb_, read from the plugin setting team_key) is gone;
 # sign-in replaced it in 0.2 and the plugin declares no settings.
 IN=$(cat)
@@ -35,12 +36,49 @@ idle() {
 block() { printf '{"decision":"block","reason":"%s","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}\n' "$1"; exit 0; }
 # SIGN-IN (0.2.0/0.3.0): the account's sign-in lives in Claude Code's own secure storage, which this hook cannot (and
 # must not) read. /employeflow:start leaves a PEEK KEY instead: it can only count one team's waiting work. The team is
-# the one in this folder's .employeflow.json; its key is ~/.config/employeflow/peek-<team>.key. Here any doubt (no
-# file, no key, a refused key, no clear answer) lets the prompt PASS, so the work still runs and only costs a turn.
+# the one in this folder's .employeflow.json (or the seat map, who.sh); its key is ~/.config/employeflow/peek-<team>.key.
 CWD=$(printf '%s' "$IN" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 [ -n "$CWD" ] || CWD=$(pwd)
 TEAM=$(sed -n 's/.*"team"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F-]\{36\}\)".*/\1/p' "$CWD/.employeflow.json" 2>/dev/null | head -n 1)
 KF=""; [ -n "$TEAM" ] && KF="$HOME/.config/employeflow/peek-$TEAM.key"
+# 0.35.2 (the Boss, 27 Dec: "the free check is not free"): an employee's own check ("/employeflow:work auto") finds its
+# session exactly as turn.sh does (who.sh: the folder file first, then the seat map by session id), so a session known only
+# through the seat map is checked for free too. And it FAILS CLOSED: when the check can't answer for free (no employee
+# found, no key, a refused key, no internet, no clear answer) the prompt is stopped (free) with one plain line, never let
+# through as a paid turn every 2 minutes. A typed /employeflow:work is never stopped.
+if [ "$POST" = 0 ]; then
+  CF="$HOME/.config/employeflow"
+  W="$(dirname "$0")/who.sh"
+  [ -r "$W" ] || block "Employeflow: the free check can't run (a plugin file is missing). Nothing was checked and it cost nothing. Type /employeflow:update."
+  . "$W"
+  # a whole-team folder (its file names the team, no employee, not the post office) counts the whole team, as before
+  who >/dev/null 2>&1; EMP=""   # sets F to the nearest folder file (who.sh, 0.35.2: parent folders too)
+  if [ -r "$F" ] && [ -n "$TEAM" ] && ! grep -q '"as_employee"' "$F" && ! grep -q '"post_office"[[:space:]]*:[[:space:]]*true' "$F"; then
+    KF="$HOME/.config/employeflow/peek-$TEAM.key"; KEY=$(head -n 1 "$KF" 2>/dev/null)
+    case "$KEY" in efp_*) ;; *) block "Employeflow: there's no check key for this team on this computer, so the free check can't look. Nothing was checked and it cost nothing. Run /employeflow:start once to set it up." ;; esac
+    case "$KEY" in *[!A-Za-z0-9_-]*) block "Employeflow: the check key for this team looks damaged. Nothing was checked and it cost nothing. Run /employeflow:start once to renew it." ;; esac
+  else
+    if ! who; then
+      [ -n "$TEAM" ] && [ -n "$EMP" ] && block "Employeflow: there's no working check key for this team on this computer, so the free check can't look. Nothing was checked and it cost nothing. Run /employeflow:start once in this session to set it up."
+      block "Employeflow: this session isn't linked to an employee, so the free check can't look. Nothing was checked and it cost nothing. To make it one, run /employeflow:start; to check by hand, type /employeflow:work."
+    fi
+  fi
+  if [ -n "$EMP" ]; then set -- --data-urlencode "as_employee=$EMP"; Q2="$QS&chk=1"; else set --; Q2="$QS"; fi
+  OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -G -w '\n%{http_code}' -H @- "$@" "$URL?$Q2") ||
+    block "Employeflow: couldn't reach your dashboard just now (no internet?). Nothing was checked and it cost nothing; the next check tries again."
+  C=$(printf '%s' "$OUT" | tail -n 1)
+  case "$C" in
+    # 0.35.2 (Elliot 0ad0997c point 1): no note on the computer any more; a refusal concerns this session only, never colleagues
+    401) block "Employeflow: your dashboard refused this computer's check key for the team, so the free check can't look. Nothing was checked and it cost nothing. Run /employeflow:start once in this session to renew it." ;;
+    403) block "Employeflow: ${EMP:-this employee} is no longer on this team in your dashboard, so this session's check has nothing to look for. Nothing was checked and it cost nothing. To turn this chat into another employee, run /employeflow:start." ;;
+    200) ;;
+    *) block "Employeflow: your dashboard didn't answer clearly just now. Nothing was checked and it cost nothing; the next check tries again." ;;
+  esac
+  N=$(printf '%s' "$OUT" | sed -n 's/.*"waiting"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
+  [ -n "$N" ] || block "Employeflow: your dashboard didn't answer clearly just now. Nothing was checked and it cost nothing; the next check tries again."
+  [ "$N" -gt 0 ] && exit 0
+  idle "$OUT"
+fi
 {
   [ -n "$TEAM" ] || exit 0
   [ -r "$KF" ] || exit 0
@@ -82,13 +120,6 @@ KF=""; [ -n "$TEAM" ] && KF="$HOME/.config/employeflow/peek-$TEAM.key"
       sleep "$EVERY"
     done
     idle "$OUT"
-  elif [ -n "$EMP" ]; then
-    # 0.35.1 (Malte 26 Dec: "every employee session that already exists runs its own free check"): chk=1 tells the portal
-    # that this employee's own scheduled check looked just now (a time only), so the dashboard can say whether new tasks
-    # reach this employee. The session-start hook never says it.
-    OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -G -w '\n%{http_code}' -H @- --data-urlencode "as_employee=$EMP" "$URL?$QS&chk=1") || exit 0
-  else
-    OUT=$(printf 'Authorization: Bearer %s\n' "$KEY" | curl -s -m 20 -w '\n%{http_code}' -H @- "$URL?$QS") || exit 0
   fi
   [ "$(printf '%s' "$OUT" | tail -n 1)" = 200 ] || exit 0
   N=$(printf '%s' "$OUT" | sed -n 's/.*"waiting"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
