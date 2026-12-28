@@ -82,8 +82,8 @@ Change what they say and show it again.
 Only on their yes: `employeflow_first_day` with `action: save`, `text` exactly as shown, `owner_words` their yes, quoted.
 
 ## 4. A fitting skill for everyone
-For each employee without a job skill, compare their job with the ready job skills (`employeflow_roles` and this plugin's
-own). Suggest only a clear fit, in one line each: "Lena gets 'Inbox replies', because she answers your mail. OK?" No clear fit: say
+For each employee without a job skill, compare their job with the ready job skills (`employeflow_roles`, and the
+job skills the work skill names under "Job skills"; they come from Employeflow with `employeflow_job_skill`). Suggest only a clear fit, in one line each: "Lena gets 'Inbox replies', because she answers your mail. OK?" No clear fit: say
 nothing. Skills are given by the owner in the dashboard, under Skills; say where to click and never claim it's done.
 
 ## 5. Three first tasks
