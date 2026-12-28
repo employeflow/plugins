@@ -11,7 +11,7 @@ Works in any session, with or without an Employeflow folder. Use the person's la
 Run exactly this in the terminal:
 
 ```sh
-P=$(sed -n 's/.*"installPath"[^"]*"\([^"]*\/employeflow\/employeflow\/[^"]*\)".*/\1/p' "$HOME/.claude/plugins/installed_plugins.json" | head -n 1); sh "$P/bin/update.sh" check
+P=$(sed -n 's/.*"installPath"[^"]*"\([^"]*[\\/]employeflow[\\/][\\/]*employeflow[\\/][^"]*\)".*/\1/p' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json" | head -n 1 | sed 's/\\\\/\//g'); sh "$P/bin/update.sh" check
 ```
 
 It prints the installed version, the available one (as last refreshed) and the `claude` it would use.
@@ -26,7 +26,7 @@ Say in one line: "You have Employeflow X. I can update it to the newest version 
 Run the same first line with `run` instead of `check`:
 
 ```sh
-P=$(sed -n 's/.*"installPath"[^"]*"\([^"]*\/employeflow\/employeflow\/[^"]*\)".*/\1/p' "$HOME/.claude/plugins/installed_plugins.json" | head -n 1); sh "$P/bin/update.sh" run
+P=$(sed -n 's/.*"installPath"[^"]*"\([^"]*[\\/]employeflow[\\/][\\/]*employeflow[\\/][^"]*\)".*/\1/p' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json" | head -n 1 | sed 's/\\\\/\//g'); sh "$P/bin/update.sh" run
 ```
 
 Tell the person what it printed, in plain words.

@@ -37,7 +37,9 @@ block() { printf '{"decision":"block","reason":"%s","hookSpecificOutput":{"hookE
 # SIGN-IN (0.2.0/0.3.0): the account's sign-in lives in Claude Code's own secure storage, which this hook cannot (and
 # must not) read. /employeflow:start leaves a PEEK KEY instead: it can only count one team's waiting work. The team is
 # the one in this folder's .employeflow.json (or the seat map, who.sh); its key is ~/.config/employeflow/peek-<team>.key.
-CWD=$(printf '%s' "$IN" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+# 0.35.3 (Windows): a path from the hook's JSON on Windows reads C:\\Users\\... (escaped); Git Bash wants /c/Users/...
+wp() { case "$1" in [A-Za-z]:*) P=$(printf '%s' "$1" | sed 's/\\\\/\//g'); command -v cygpath >/dev/null 2>&1 && P=$(cygpath -u "$P" 2>/dev/null || printf '%s' "$P"); printf '%s' "$P" ;; *) printf '%s' "$1" ;; esac; }
+CWD=$(wp "$(printf '%s' "$IN" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)")
 [ -n "$CWD" ] || CWD=$(pwd)
 TEAM=$(sed -n 's/.*"team"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F-]\{36\}\)".*/\1/p' "$CWD/.employeflow.json" 2>/dev/null | head -n 1)
 KF=""; [ -n "$TEAM" ] && KF="$HOME/.config/employeflow/peek-$TEAM.key"

@@ -1,29 +1,71 @@
 {
   "hooks": {
     "SessionStart": [
-      { "matcher": "startup|resume",
-        "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/arrive.sh",
-                     "args": [], "timeout": 10 } ] }
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/arrive.sh\"\n#' >$null; Write-Output 'Employeflow: this Windows computer has no Git Bash, so Employeflow cannot check for new tasks or hand in results by itself here. Tell the person once, in one plain line: install Git for Windows (git-scm.com), then quit and reopen the Claude app.'; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "UserPromptSubmit": [
-      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/peek.sh",
-                     "args": [], "timeout": 58 },
-                   { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
-                     "args": ["start"], "timeout": 10 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/peek.sh\"\n#' >$null; exit 0",
+            "timeout": 58
+          },
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/turn.sh\" start\n#' >$null; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
-                     "args": ["live"], "timeout": 5 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/turn.sh\" live\n#' >$null; exit 0",
+            "timeout": 5,
+            "onFailure": "continue"
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/turn.sh",
-                     "args": ["stop"], "timeout": 15 },
-                   { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/done.sh",
-                     "args": [], "timeout": 10 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/turn.sh\" stop\n#' >$null; exit 0",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/done.sh\"\n#' >$null; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "Notification": [
-      { "hooks": [ { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/wait.sh",
-                     "args": [], "timeout": 10 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/wait.sh\"\n#' >$null; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

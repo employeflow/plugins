@@ -7,8 +7,10 @@
 #       id in the local seat map ~/.config/employeflow/seat-sessions.json, one seat per line:
 #         "<session id>": {"team": "<team uuid>", "employee": "<Name>"},
 val() { printf '%s' "$IN" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+# 0.35.3 (Windows): a path from the hook's JSON on Windows reads C:\\Users\\... (escaped); Git Bash wants /c/Users/...
+wp() { case "$1" in [A-Za-z]:*) P=$(printf '%s' "$1" | sed 's/\\\\/\//g'); command -v cygpath >/dev/null 2>&1 && P=$(cygpath -u "$P" 2>/dev/null || printf '%s' "$P"); printf '%s' "$P" ;; *) printf '%s' "$1" ;; esac; }
 who() {
-  CWD=$(val cwd); TEAM=""; EMP=""; KEY=""
+  CWD=$(wp "$(val cwd)"); TEAM=""; EMP=""; KEY=""
   # 0.35.2 (Elliot, point 5): a session opened in a subfolder of an employee's folder is that employee too: the nearest
   # .employeflow.json in this folder or up to 5 folders above it decides (never above the home folder)
   F="$CWD/.employeflow.json"; D="$CWD"; i=0

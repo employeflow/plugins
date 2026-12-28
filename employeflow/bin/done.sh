@@ -9,12 +9,14 @@
 # always exits 0.
 IN=$(cat)
 val() { printf '%s' "$IN" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+# 0.35.3 (Windows): a path from the hook's JSON on Windows reads C:\\Users\\... (escaped); Git Bash wants /c/Users/...
+wp() { case "$1" in [A-Za-z]:*) P=$(printf '%s' "$1" | sed 's/\\\\/\//g'); command -v cygpath >/dev/null 2>&1 && P=$(cygpath -u "$P" 2>/dev/null || printf '%s' "$P"); printf '%s' "$P" ;; *) printf '%s' "$1" ;; esac; }
 printf '%s' "$IN" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true' && exit 0
-CWD=$(val cwd)
+CWD=$(wp "$(val cwd)")
 [ -n "$CWD" ] && [ -r "$CWD/.employeflow.json" ] && grep -q '"post_office"[[:space:]]*:[[:space:]]*true' "$CWD/.employeflow.json" && exit 0
 SID=$(val session_id)
 case "$SID" in ""|*[!A-Za-z0-9-]*) exit 0 ;; esac
-TP=$(val transcript_path); [ -r "$TP" ] || exit 0
+TP=$(wp "$(val transcript_path)"); [ -r "$TP" ] || exit 0
 # 0.28.1: read only the transcript's end (the last 64 to 128 MB) (a 1 GB transcript took 25 s, longer than the hook may run). A task
 # started before that window is not asked about (it never asks on a guess).
 LIM=${EF_TRANSCRIPT_WINDOW:-67108864}; case "$LIM" in ""|*[!0-9]*) LIM=67108864 ;; esac
@@ -58,7 +60,7 @@ if [ "$OPEN" = "-" ]; then
         if (nm ~ /__employeflow_(finish_task|deliver|hand_off|ask_approval)$/) { last = tid; work = ""; continue }
         nx = match(rest, /"type":"tool_use"/); inp = nx ? substr(rest, 1, nx) : rest
         if (nm == "Bash" && inp ~ /git push/) { work = tid; continue }
-        if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit") && match(inp, /"file_path":"[^"]*"/)) { f = substr(inp, RSTART, RLENGTH)
+        if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit") && match(inp, /"file_path":"[^"]*"/)) { f = substr(inp, RSTART, RLENGTH); gsub(/\\\\/, "/", f)   # 0.35.3: a Windows path
           if (f !~ /(NOTES|CLAUDE|MEMORY|INDEX)[.]md"|\/memory\/|\/skills\/|\/[.][^\/]+\/|\/tmp\/|scratchpad/) work = tid } } }
     END { print (last == "" ? "-" : last) " " (work == "" ? "-" : work) }')
   LAST=${R% *}; WORK=${R#* }; [ -n "$WORK" ] && [ "$WORK" != "-" ] || exit 0

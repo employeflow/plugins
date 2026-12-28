@@ -205,7 +205,7 @@ if [ "$MODE" = live ]; then
     # 0.35.2: switch off = no names at all, only a bare sign of life at most every 10 minutes, so a long turn counts as
     # working and a restart doesn't wake this session
     AT="$HOME/.config/employeflow/alive-$SID.t"
-    if [ -e "$AT" ]; then M=$(stat -f %m "$AT" 2>/dev/null || stat -c %Y "$AT" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 600 ] && exit 0; fi
+    if [ -e "$AT" ]; then M=$(stat -c %Y "$AT" 2>/dev/null || stat -f %m "$AT" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 600 ] && exit 0; fi
     : > "$AT" 2>/dev/null
     ( send --data-urlencode "event=alive" & ) 2>/dev/null
     exit 0
@@ -214,7 +214,7 @@ if [ "$MODE" = live ]; then
   if [ "$N" = Skill ]; then K=$(val skill); case "$K" in *[!A-Za-z0-9_.:-]*) K="" ;; esac; [ -n "$K" ] && N="Skill|$K"; fi
   LF="$HOME/.config/employeflow/live-$SID.txt"; printf '%s\n' "$N" >> "$LF" 2>/dev/null || exit 0
   ST="$HOME/.config/employeflow/live-$SID.t"
-  if [ -e "$ST" ]; then M=$(stat -f %m "$ST" 2>/dev/null || stat -c %Y "$ST" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 20 ] && exit 0; fi
+  if [ -e "$ST" ]; then M=$(stat -c %Y "$ST" 2>/dev/null || stat -f %m "$ST" 2>/dev/null); [ -n "$M" ] && [ $(( $(date +%s) - M )) -lt 20 ] && exit 0; fi
   : > "$ST"
   L=$(sort "$LF" | uniq -c | awk '
     { c = $1; n = $2
@@ -236,7 +236,7 @@ if [ -n "$SID" ] && [ -e "$NS" ]; then
   if [ -e "$HOME/.config/employeflow/nochk-$TEAM-$(printf '%s' "$EMP" | tr -c 'A-Za-z0-9' '_')" ]; then NC=1; else NC=0; fi
   [ "$(cat "$NS" 2>/dev/null)" != "$NC" ] && { send --data-urlencode "event=stopmark" --data-urlencode "stopped=$NC"; printf '%s' "$NC" > "$NS" 2>/dev/null; }
 fi
-TP=$(val transcript_path); [ -r "$TP" ] || exit 0
+TP=$(wp "$(val transcript_path)"); [ -r "$TP" ] || exit 0
 # 0.28.1: read only the transcript's end (the last 64 to 128 MB) (a turn always sits at its end; a 1 GB transcript took longer than the
 # hook may run, so nothing was sent). A turn whose start lies before that window is not reported (never guessed).
 LIM=${EF_TRANSCRIPT_WINDOW:-67108864}; case "$LIM" in ""|*[!0-9]*) LIM=67108864 ;; esac
@@ -257,9 +257,12 @@ N=$(grep -n '"type":"user"' "$TP" | grep -v '"tool_result"' | grep -v '"isMeta":
 S=$(grep -n '"subtype":"stop_hook_summary"' "$TP" | tail -n 1 | cut -d: -f1)
 if [ -n "$S" ] && { [ -z "$N" ] || [ "$S" -ge "$N" ]; }; then N=$((S + 1)); fi
 [ -n "$N" ] || exit 0
-CWD=$(val cwd); case "$CWD" in /*) ;; *) CWD="" ;; esac
+CWD=$(wp "$(val cwd)"); case "$CWD" in /*) ;; *) CWD="" ;; esac
 SKF=0; [ -n "$SID" ] && [ -e "$HOME/.config/employeflow/sk-$SID" ] && SKF=1   # 0.31.3: only then are opened skill files counted
 NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not tail -n +N: BSD tail is slow on megabyte-long lines
+  # 0.35.3 (Windows): one form for a path, C:\\Users\\x (transcript) and /c/Users/x (Git Bash) both become C:/Users/x
+  function canon(p) { gsub(/\\\\/, "/", p); if (p ~ /^\/[A-Za-z]\//) p = toupper(substr(p, 2, 1)) ":" substr(p, 3); else if (p ~ /^[a-z]:\//) p = toupper(substr(p, 1, 1)) substr(p, 2); return p }
+  BEGIN { cwd = canon(cwd) }
   # t0 = the turn'"'"'s first user or assistant line that has a time. 0.28.2: never one of the app'"'"'s bookkeeping lines
   # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
   /"isCompactSummary":true/ { next }
@@ -275,14 +278,15 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
       if (nm ~ /^mcp__/) { sv = nm; sub(/^mcp__/, "", sv); sub(/__.*$/, "", sv); if (sv != "") cn[sv]++; continue }
       tl[nm]++
       # 0.30: a file this turn wrote or edited, inside the employee folder, by name only
-      if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && cwd != "" && match(rest, /^,"input":[{]"(file_path|notebook_path)":"[^"\\]*"/)) {
-        fp = substr(rest, RSTART, RLENGTH); sub(/^.*_path":"/, "", fp); sub(/"$/, "", fp)
+      if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && cwd != "" && match(rest, /^,"input":[{]"(file_path|notebook_path)":"([^"\\]|\\\\)*"/)) {
+        fp = substr(rest, RSTART, RLENGTH); sub(/^.*_path":"/, "", fp); sub(/"$/, "", fp); fp = canon(fp)
         if (index(fp, cwd "/") == 1) { r = substr(fp, length(cwd) + 2)
           if (r != "" && r !~ /(^|\/)\./ && r !~ /(^|\/)(NOTES|CLAUDE)\.md$/ && length(r) <= 80 && fn < 10 && !fseen[r]++) {
             gsub(/%/, "%25", r); gsub(/ /, "%20", r); gsub(/\|/, "%7C", r); fl = fl (fl == "" ? "" : "|") r; fn++ } } }
       # 0.31.3: a skill file opened in the skills folder of the employee (…/Employeflow/<team>/<employee>/skills/<name>/SKILL.md)
-      if (skf == 1 && nm == "Read" && match(rest, /^,"input":[{][^}]*"file_path":"[^"\\]*\/Employeflow\/[^"\\\/]+\/[^"\\\/]+\/skills\/[a-z0-9-]+\/SKILL[.]md"/)) {
-        sf = substr(rest, RSTART, RLENGTH); sub(/\/SKILL[.]md"$/, "", sf); sub(/^.*\//, "", sf); if (sf != "" && sf != "team-handbook") sks[sf]++ }
+      if (skf == 1 && nm == "Read") { rw = rest; gsub(/\\\\/, "/", rw) } else rw = ""   # 0.35.3: Windows paths too
+      if (skf == 1 && nm == "Read" && match(rw, /^,"input":[{][^}]*"file_path":"[^"\\]*\/Employeflow\/[^"\\\/]+\/[^"\\\/]+\/skills\/[a-z0-9-]+\/SKILL[.]md"/)) {
+        sf = substr(rw, RSTART, RLENGTH); sub(/\/SKILL[.]md"$/, "", sf); sub(/^.*\//, "", sf); if (sf != "" && sf != "team-handbook") sks[sf]++ }
       if (nm == "Skill" && match(rest, /^,"input":[{]"skill":"[A-Za-z0-9_.:-]*"/)) {
         sk = substr(rest, RSTART, RLENGTH); sub(/^.*"skill":"/, "", sk); sub(/"$/, "", sk); if (sk != "") sks[sk]++ }
       # 0.33 point 5: did this turn really work? A file written or edited anywhere (not a note, memory, skill, hidden or temp
@@ -290,7 +294,7 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
       if (!wk) { nx = index(rest, "\"type\":\"tool_use\""); inp = nx ? substr(rest, 1, nx) : rest
         if (nm == "Bash" && inp ~ /git push/) wk = 1
         else if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && match(inp, /"(file_path|notebook_path)":"[^"]*"/)) {
-          wf = substr(inp, RSTART, RLENGTH); hw = wf; gsub(/\/[.]claude\/worktrees\//, "/claude-worktrees/", hw)
+          wf = substr(inp, RSTART, RLENGTH); hw = wf; gsub(/\\\\/, "/", hw); gsub(/\/[.]claude\/worktrees\//, "/claude-worktrees/", hw)
           if (hw !~ /(NOTES|CLAUDE|MEMORY|INDEX)[.]md"|\/memory\/|\/skills\/|\/[.][^\/]+\/|\/tmp\/|scratchpad/) wk = 1 } }
     }
     id = ""; if (match($0, /"id":"msg_[A-Za-z0-9]*"/)) id = substr($0, RSTART, RLENGTH)
