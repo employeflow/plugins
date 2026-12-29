@@ -24,6 +24,36 @@ URL="${2:-https://employeflow.com/api/mcp}"
 W="$(dirname "$0")/who.sh"; [ -r "$W" ] || exit 0
 . "$W"   # val, who (TEAM, EMP, KEY), VER, send
 who || exit 0
+# 0.36.1 (Boss 28 Dec, after Elliot's finding: the copy's name was sent BEFORE the copy existed): a copy is confirmed only
+# AFTER it was made, with the checksum of the copy itself read back from disk. The confirmation waits in .employeflow-kept in
+# the employee's folder until the portal took it (at most 10 at a time, gone after 7 days). 0.36.1 (Boss 29 Dec, Elliot's
+# 978f597f: with a slow server the turn's start ran into its 10-second limit): the confirmation is sent only at the turn's END,
+# after its report, where nobody waits for it; the start leaves a marker (kept-<session>) naming the folder. A late, lost or
+# refused answer: the lines stay and the next turn's end sends them again. Only the lines really sent are taken off, so a copy
+# made meanwhile is never lost. No model, no tokens.
+nh() { tr -d '\r' < "$1" | awk '{a[NR]=$0} END{n=NR; while(n>0 && a[n] ~ /^[ \t]*$/) n--; for(i=1;i<=n;i++) print a[i]}' | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16; }
+kept_send() {
+  KP="$KD/.employeflow-kept"; [ -f "$KP" ] || return 0
+  KT=$(date +%s); CN=0; KR0=""; set --
+  while IFS='|' read -r C1 C2 C3 C4; do
+    [ $CN -ge 10 ] && continue
+    KR0="$KR0$C1|$C2|$C3|$C4
+"
+    case "$C4" in ''|*[!0-9]*) continue ;; esac
+    [ $((KT - C4)) -gt 604800 ] && continue
+    [ -n "$C1" ] && [ -f "$KD/$C2" ] && [ "$(nh "$KD/$C2")" = "$C3" ] || continue
+    set -- "$@" --data-urlencode "p$CN=$C1" --data-urlencode "k$CN=$C2" --data-urlencode "h$CN=$C3"; CN=$((CN+1))
+  done < "$KP"
+  if [ $CN -gt 0 ]; then
+    KQ=$(ask --data-urlencode "event=folder_kept" --data-urlencode "n=$CN" "$@" -m 5)
+    case "$KQ" in *'"ok":true'*) ;; *) return 0 ;; esac
+  fi
+  # take off only the lines read above (sent, too old or no longer matching); a line added meanwhile stays
+  KF=$(mktemp "${TMPDIR:-/tmp}/ef-kept.XXXXXX") || return 0
+  printf '%s' "$KR0" > "$KF"
+  awk 'NR==FNR{s[$0]=1;next} !($0 in s)' "$KF" "$KP" > "$KF.n" 2>/dev/null && { if [ -s "$KF.n" ]; then cat "$KF.n" > "$KP"; else rm -f "$KP"; fi; }
+  rm -f "$KF" "$KF.n" 2>/dev/null
+}
 if [ "$MODE" = start ]; then
   P=$(printf '%s' "$IN" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' | head -n 1)
   # the scheduled checks are not work by themselves: the free check handles them, and a real run reports at its end
@@ -54,7 +84,7 @@ if [ "$MODE" = start ]; then
   K=""; SF="$HOME/.config/employeflow/sk-$SID"; [ -n "$SID" ] && rm -f "$SF" 2>/dev/null
   KFP=$(printf '%s' "$A" | sed -n 's/.*"sk_fp":"\([0-9a-f]\{16\}\)".*/\1/p' | head -n 1)
   if [ -n "$KFP" ]; then
-    C0=$(val cwd)
+    C0=$(wp "$(val cwd)")   # 0.36.1: on Windows C:\\Users\\... becomes /c/Users/..., as everywhere else in the hooks
     if [ -n "$C0" ] && [ -r "$C0/.employeflow.json" ]; then KD="$C0"; KS="this folder"
     else KR=$(printf '%s' "$A" | sed -n 's/.*"sk_dir":"\([^"\\]*\)".*/\1/p' | head -n 1)
       case "$KR" in ""|/*|*..*) KD="" ;; *) KD="$HOME/Employeflow/$KR"; KS="~/Employeflow/$KR" ;; esac
@@ -71,6 +101,10 @@ if [ "$MODE" = start ]; then
       # Line ends and blank lines at the end don't count. A changed or deleted one is reported (the changed text too, unless
       # the team works under professional secrecy or it is over 100 KB). On the portal's ok the changed copy is moved next to
       # the original as <name>.folder-<date>, and Claude fetches the dashboard's version before the work.
+      # 0.36.1 (Boss 28 Dec, after Elliot's finding: the copy's name was sent BEFORE the copy existed): a copy is confirmed only
+      # AFTER it was made, with the checksum of the copy itself read back from disk. The confirmation waits in
+      # .employeflow-kept in this folder until the portal took it (a late or lost answer: the next turn sends it again; at most
+      # 10 at a time, gone after 7 days). No model, no tokens: one small request, only in a turn that moved a copy aside.
       FF=$(printf '%s' "$A" | sed -n 's/.*"sk_files":"\([^"\\]*\)".*/\1/p' | head -n 1)
       if [ -n "$HFP" ] && [ "$HFP" = "$KFP" ] && [ -n "$FF" ]; then
         NT=""; case "$A" in *'"sk_notext":true'*) NT=1 ;; esac
@@ -84,14 +118,18 @@ if [ "$MODE" = start ]; then
           case "$FP0" in *..*|*[!A-Za-z0-9/._-]*) continue ;; esac
           F0="$KD/$FP0"
           if [ -f "$F0" ]; then
-            GH=$(tr -d '\r' < "$F0" | awk '{a[NR]=$0} END{n=NR; while(n>0 && a[n] ~ /^[ \t]*$/) n--; for(i=1;i<=n;i++) print a[i]}' | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16)
+            GH=$(nh "$F0")
             [ ${#GH} -eq 16 ] || continue
             [ "$GH" = "$FH0" ] && continue
-            KN="${FP0%.md}.folder-$STAMP"; case "$FP0" in *.md) KN="$KN.md" ;; esac
+            # never a name that is taken (a second change in the same minute gets -2, -3, …)
+            KB="${FP0%.md}.folder-$STAMP"; KX=""; case "$FP0" in *.md) KX=".md" ;; esac
+            KN="$KB"; KI=1; while [ -e "$KD/$KN$KX" ] && [ $KI -lt 99 ]; do KI=$((KI+1)); KN="$KB-$KI"; done
+            [ -e "$KD/$KN$KX" ] && continue
+            KN="$KN$KX"
             set -- "$@" --data-urlencode "p$FN=$FP0" --data-urlencode "s$FN=changed" --data-urlencode "h$FN=$GH" --data-urlencode "k$FN=$KN"
             SZ=$(wc -c < "$F0" 2>/dev/null | tr -d ' ')
-            [ -z "$NT" ] && [ "${SZ:-0}" -le 100000 ] && set -- "$@" --data-urlencode "c$FN@$F0"
-            MV="$MV$FP0|$KN
+            [ -z "$NT" ] && [ "${SZ:-0}" -le 100000 ] && set -- "$@" --data-urlencode "c$FN@$FP0"   # relative: curl reads it from $KD (below)
+            MV="$MV$FP0|$KN|$GH
 "
           else
             set -- "$@" --data-urlencode "p$FN=$FP0" --data-urlencode "s$FN=deleted"
@@ -101,14 +139,27 @@ if [ "$MODE" = start ]; then
         done
         IFS=$OIFS
         if [ $FN -gt 0 ]; then
-          R=$(ask --data-urlencode "event=folder" --data-urlencode "n=$FN" "$@" -m 5)
+          # 0.36.1 (Elliot's Windows run 5, 29 Dec): curl gets the file as a name inside the folder (c0@skills/...), never as
+          # c0@/c/Users/...: Git for Windows' curl can't open that form and sent nothing. So curl runs in the folder itself.
+          R=$(cd "$KD" 2>/dev/null && ask --data-urlencode "event=folder" --data-urlencode "n=$FN" "$@" -m 5)
           case "$R" in *'"ok":true'*)
-            printf '%s' "$MV" | while IFS='|' read -r M1 M2; do
-              [ -n "$M1" ] && [ -f "$KD/$M1" ] && [ ! -e "$KD/$M2" ] && mv "$KD/$M1" "$KD/$M2" 2>/dev/null; done
-            K="Employeflow: a file the dashboard gave you was changed or deleted in this folder (${FL#, }). The changed copy is kept next to it for the owner, who decides in the dashboard which version counts. Before the work, call employeflow_my_skills (team $TEAM, as_employee $EK) and write what it gives into $KS/skills/, so you work with the dashboard's version. Never use a file named *.folder-<date>. Then read skills/INDEX.md there and use the ones that fit." ;;
+            # move it aside (or copy it, if moving isn't allowed), then read the copy back: only a copy with the same checksum counts
+            NF=""
+            while IFS='|' read -r M1 M2 M3; do
+              [ -n "$M1" ] || continue
+              if [ -f "$KD/$M1" ] && [ ! -e "$KD/$M2" ]; then mv "$KD/$M1" "$KD/$M2" 2>/dev/null || cp -p "$KD/$M1" "$KD/$M2" 2>/dev/null; fi
+              if [ -f "$KD/$M2" ] && [ "$(nh "$KD/$M2")" = "$M3" ]; then printf '%s|%s|%s|%s\n' "$M1" "$M2" "$M3" "$(date +%s)" >> "$KD/.employeflow-kept" 2>/dev/null
+              else NF="$NF, ${M1#skills/}"; fi
+            done <<EOF
+$MV
+EOF
+            K="Employeflow: a file the dashboard gave you was changed or deleted in this folder (${FL#, }). The changed copy is kept next to it for the owner, who decides in the dashboard which version counts. Before the work, call employeflow_my_skills (team $TEAM, as_employee $EK) and write what it gives into $KS/skills/, so you work with the dashboard's version. Never use a file named *.folder-<date>. Then read skills/INDEX.md there and use the ones that fit."
+            [ -n "$NF" ] && K="$K No copy could be made of ${NF#, } (the folder may be locked): leave that file exactly as it is and don't write the dashboard's version over it; the owner's dashboard keeps its text." ;;
           esac
         fi
       fi
+      # 0.36.1: a confirmation waiting in this folder goes at the turn's end (below); tell it where
+      [ -n "$SID" ] && [ -f "$KD/.employeflow-kept" ] && printf '%s\n' "$KD" > "$HOME/.config/employeflow/kept-$SID" 2>/dev/null
       # 0.35 (Malte 25 Dec, folder job stage 3: "the switch for an employee's own notes, off by default and never for teams with
       # professional secrecy"). Own notes = .md/.txt files in this folder outside skills/, never hidden, never a *.folder-<date>
       # copy, at most 50. This script finds them by itself (no model, no tokens). Switch off: only how many, when that changed.
@@ -134,12 +185,12 @@ if [ "$MODE" = start ]; then
             [ $NU -ge 10 ] && continue
             set -- "$@" --data-urlencode "q$NU=$NP" --data-urlencode "h$NU=$GH"
             SZ=$(wc -c < "$KD/$NP" 2>/dev/null | tr -d ' ')
-            if [ "${SZ:-0}" -le 20000 ]; then set -- "$@" --data-urlencode "c$NU@$KD/$NP"; else set -- "$@" --data-urlencode "z$NU=1"; fi
+            if [ "${SZ:-0}" -le 20000 ]; then set -- "$@" --data-urlencode "c$NU@$NP"; else set -- "$@" --data-urlencode "z$NU=1"; fi
             NU=$((NU+1))
           done
           IFS=$OIFS
           if [ "${NH#;}" != "$KNH" ] || [ "$NC" != "$KNC" ]; then
-            ask --data-urlencode "event=notes" --data-urlencode "n=$NC" --data-urlencode "all=$NL" --data-urlencode "u=$NU" "$@" -m 10 >/dev/null 2>&1
+            ( cd "$KD" 2>/dev/null && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" --data-urlencode "all=$NL" --data-urlencode "u=$NU" "$@" -m 10 >/dev/null 2>&1 )   # in the folder: c0@<note> (as above)
           fi
         fi
       fi
@@ -229,6 +280,14 @@ if [ "$MODE" = live ]; then
 fi
 [ "$MODE" = stop ] || exit 0
 SID=$(val session_id); case "$SID" in ""|*[!A-Za-z0-9-]*) ;; *) rm -f "$HOME/.config/employeflow/live-$SID.txt" "$HOME/.config/employeflow/live-$SID.t" 2>/dev/null ;; esac
+# 0.36.1: the folder confirmation, last of all, also when the report below has nothing to send
+kept_end() {
+  case "$SID" in ""|*[!A-Za-z0-9-]*) return 0 ;; esac
+  KM="$HOME/.config/employeflow/kept-$SID"; [ -f "$KM" ] || return 0
+  KD=$(head -n 1 "$KM"); case "$KD" in /*|[A-Za-z]:*) ;; *) rm -f "$KM"; return 0 ;; esac
+  kept_send; [ -f "$KD/.employeflow-kept" ] || rm -f "$KM" 2>/dev/null
+}
+trap 'kept_end' EXIT
 # 0.35.2 (Elliot's gate 829ae53d, point 2): "stop checking" is written DURING the turn. If it changed since the turn's start,
 # say it now, once, so the owner's last message counts (otherwise only his next message would tell the portal)
 NS="$HOME/.config/employeflow/nk-$SID"
@@ -242,7 +301,7 @@ TP=$(wp "$(val transcript_path)"); [ -r "$TP" ] || exit 0
 LIM=${EF_TRANSCRIPT_WINDOW:-67108864}; case "$LIM" in ""|*[!0-9]*) LIM=67108864 ;; esac
 SZ=$(wc -c < "$TP" | tr -d ' ')
 if [ "$SZ" -gt "$LIM" ]; then
-  TMP=$(mktemp "${TMPDIR:-/tmp}/ef-turn.XXXXXX") || exit 0; trap 'rm -f "$TMP"' EXIT
+  TMP=$(mktemp "${TMPDIR:-/tmp}/ef-turn.XXXXXX") || exit 0; trap 'rm -f "$TMP"; kept_end' EXIT
   # dd seeks (tail -c read the whole 1 GB file: 3 s); the last 1-2 windows; the first line is cut in half: dropped
   dd if="$TP" bs="$LIM" skip=$((SZ / LIM - 1)) 2>/dev/null | sed '1d' > "$TMP" || exit 0
   TP="$TMP"
