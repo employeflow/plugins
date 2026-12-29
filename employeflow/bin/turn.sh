@@ -326,6 +326,9 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
   # (frame-link, queue-operation, ...): the app writes those with a time when it opens a session, hours before the turn.
   /"isCompactSummary":true/ { next }
   t0 == "" { if ($0 ~ /"type":"(user|assistant)"/ && match($0, /"timestamp":"[^"]*"/)) t0 = substr($0, RSTART + 13, RLENGTH - 14); if ($0 !~ /"type":"assistant"/) next }
+  # 0.36.2 (gap 2): the answer to a call that makes something; it counts only without an error
+  /"type":"user"/ && /"tool_use_id"/ { if (!wk) { r = $0; while (match(r, /"tool_use_id":"[A-Za-z0-9_-]*"/)) { x = substr(r, RSTART + 15, RLENGTH - 16); r = substr(r, RSTART + RLENGTH)
+      if ((x in pend) && $0 !~ /"is_error":true/) wk = 1 } } next }
   /"type":"assistant"/ {
     # tools / skills / connectors: every tool call once (by its toolu id: a streamed message repeats lines), names only
     rest = $0
@@ -334,7 +337,20 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
       tid = seg; sub(/^.*"id":"/, "", tid); sub(/".*$/, "", tid)
       nm = seg; sub(/^.*"name":"/, "", nm); sub(/"$/, "", nm)
       if (tid == "" || nm == "" || tseen[tid]++) continue
-      if (nm ~ /^mcp__/) { sv = nm; sub(/^mcp__/, "", sv); sub(/__.*$/, "", sv); if (sv != "") cn[sv]++; continue }
+      if (nm ~ /^mcp__/) { sv = nm; sub(/^mcp__/, "", sv); sub(/__.*$/, "", sv); if (sv != "") cn[sv]++
+        # 0.36.2 (gap 2): a connector call that makes something (a Gmail draft or email, a Notion page, a Drive upload, a
+        # calendar entry) counts as work once its answer came back without an error (the user line below). Reading, searching,
+        # listing, our own Employeflow tools and the tools of the Claude app itself never do. Only the yes/no is sent, never a name.
+        # Elliot (0fd4a9ce): the name is split into words (camelCase too, before lowercasing). Any reading word anywhere means no;
+        # a making word must be a whole word ("posts", "drafts", "address" are not).
+        tp = nm; sub(/^mcp__[^_]*(_[^_]+)*__/, "", tp); efcw = ""
+        while (match(tp, /[a-z0-9][A-Z]/)) { efcw = efcw substr(tp, 1, RSTART) "_"; tp = substr(tp, RSTART + 1) }
+        tp = tolower(efcw tp); gsub(/-/, "_", tp); efnw = split(tp, efws, "_"); efrd = 0; efmk = 0
+        for (efwi = 1; efwi <= efnw; efwi++) { if (efws[efwi] ~ /^(get|list|search|read|fetch|find|query|show|download|describe|view|check|lookup)$/) efrd = 1
+          else if (efws[efwi] ~ /^(create|update|send|draft|add|insert|upload|append|write|edit|post|reply|forward|save|copy|publish|schedule)$/) efmk = 1 }
+        if (!wk && tp !~ /^employeflow_/ && sv !~ /employeflow|^ccd_|^scheduled-tasks$|^claude-in-chrome$|^Claude_|^claude-artifacts$|^visualize$|^terminal$|^mcp-registry$/ &&
+            !efrd && efmk) pend[tid] = 1
+        continue }
       tl[nm]++
       # 0.30: a file this turn wrote or edited, inside the employee folder, by name only
       if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && cwd != "" && match(rest, /^,"input":[{]"(file_path|notebook_path)":"([^"\\]|\\\\)*"/)) {
@@ -352,6 +368,10 @@ NUMS=$(sed -n "$N,\$p" "$TP" | awk -v cwd="$CWD" -v skf="$SKF" '   # sed, not ta
       # file; a work copy under .claude/worktrees/ counts) or a git push. Only a yes/no is sent, never a name.
       if (!wk) { nx = index(rest, "\"type\":\"tool_use\""); inp = nx ? substr(rest, 1, nx) : rest
         if (nm == "Bash" && inp ~ /git push/) wk = 1
+        # 0.36.2 (gap 2): a script in Bash that writes a Word, Excel, PowerPoint or PDF file, once it ran without an error
+        # Elliot (gate 3, ae0d1b39), Boss stop rule: script-made Word, Excel, PowerPoint or PDF files are NOT counted in this version.
+        # The command alone never shows whether a file was made for the owner or only to read it. In Bash only git push counts, as on
+        # live. (A check of the files themselves is on the list for a later version.)
         else if ((nm == "Write" || nm == "Edit" || nm == "MultiEdit" || nm == "NotebookEdit") && match(inp, /"(file_path|notebook_path)":"[^"]*"/)) {
           wf = substr(inp, RSTART, RLENGTH); hw = wf; gsub(/\\\\/, "/", hw); gsub(/\/[.]claude\/worktrees\//, "/claude-worktrees/", hw)
           if (hw !~ /(NOTES|CLAUDE|MEMORY|INDEX)[.]md"|\/memory\/|\/skills\/|\/[.][^\/]+\/|\/tmp\/|scratchpad/) wk = 1 } }
