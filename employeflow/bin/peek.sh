@@ -76,6 +76,13 @@ if [ "$POST" = 0 ]; then
     200) ;;
     *) block "Employeflow: your dashboard didn't answer clearly just now. Nothing was checked and it cost nothing; the next check tries again." ;;
   esac
+  # LOCK NOW (the Boss, 30 Dec): a lock the owner changed in the dashboard is put in place here, by this script (who.sh
+  # lock_sync), with or without waiting work: no model, no tokens. A failure is tried again at the next check; the Boss's
+  # answer says "not in place yet" until it is, and the next message to this employee tries too.
+  if [ -n "$EMP" ]; then
+    LKP=$(printf '%s' "$OUT" | sed -n 's/.*"lk":"\([0-9a-f]\{16\}\)".*/\1/p' | head -n 1)
+    if [ -n "$LKP" ]; then lock_sync "$LKP"; [ "$LK_S" = new ] && [ -n "$LK_L" ] && printf '%s' "$LK_L" > "$(lk_note lknew)" 2>/dev/null; fi
+  fi
   N=$(printf '%s' "$OUT" | sed -n 's/.*"waiting"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
   [ -n "$N" ] || block "Employeflow: your dashboard didn't answer clearly just now. Nothing was checked and it cost nothing; the next check tries again."
   [ "$N" -gt 0 ] && exit 0

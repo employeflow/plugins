@@ -23,7 +23,7 @@
           {
             "type": "command",
             "command": "echo \\' >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/bin/turn.sh\" start\n#' >$null; exit 0",
-            "timeout": 10
+            "timeout": 15
           }
         ]
       }

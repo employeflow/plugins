@@ -55,6 +55,7 @@ kept_send() {
   rm -f "$KF" "$KF.n" 2>/dev/null
 }
 if [ "$MODE" = start ]; then
+  LK_T0=$(date +%s)   # LOCK NOW: the turn's start has 10 seconds in all (Claude Code's limit)
   P=$(printf '%s' "$IN" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' | head -n 1)
   # the scheduled checks are not work by themselves: the free check handles them, and a real run reports at its end
   # 0.35.2: a colleague's wake message is no turn of the owner either (the server would take it for him)
@@ -75,6 +76,40 @@ if [ "$MODE" = start ]; then
   [ -n "$SID" ] && { if [ -e "$NK0" ]; then printf 1; else printf 0; fi > "$HOME/.config/employeflow/nk-$SID" 2>/dev/null; }
   WF="$HOME/.config/employeflow/wt-$SID"
   case "$A" in *'"work_titles":true'*) [ -n "$SID" ] && : > "$WF" 2>/dev/null ;; *) [ -n "$SID" ] && rm -f "$WF" 2>/dev/null ;; esac
+  # LOCK NOW (the Boss, 30 Dec, after Elliot's c9326623): a lock the owner changed in the dashboard is put in place BEFORE
+  # this message is worked on, right after the start's answer (gate 1: before the skills and the notes report, which may be
+  # slow): this script writes the two lock files itself (who.sh lock_sync, no model). Where it can't,
+  # Claude is told to do step 5b first and, until then, to send, post, pay and delete nothing; a failed fetch is told to the
+  # person in one line. Never carries on silently with the looser lock.
+  LKL=""; LK_S=""
+  LKP=$(printf '%s' "$A" | sed -n 's/.*"lk":"\([0-9a-f]\{16\}\)".*/\1/p' | head -n 1)
+  if [ -n "$LKP" ]; then
+    LK_T=$(( 9 - $(date +%s) + LK_T0 )); [ "$LK_T" -gt 4 ] && LK_T=4   # what is left of the 10 seconds; 0 = no time to fetch
+    lock_sync "$LKP"
+    case "$LK_S" in
+      new) LKL="Employeflow: the owner changed your lock in the dashboard, and the new lock is already in place in this folder: $LK_L Follow it from this message on." ;;
+      names) LKL="Employeflow: the owner changed your lock in the dashboard. Before anything else in this message, put it in place with the start skill's step 5b (employeflow_my_lock, then write both files). Until it is in place, don't send, post, pay or delete anything." ;;
+      back) LKL="Employeflow: your lock's rule file was missing in this folder and has been put back: $LK_L Follow it from this message on." ;;
+      own) LKL="Employeflow: the owner changed your lock in the dashboard, but this folder's .claude/settings.json also holds entries of its own, so it was not overwritten. Before anything else in this message, put the new lock in place with the start skill's step 5b, and keep every entry in that file that isn't one of Employeflow's mcp__ rules. Until it is in place, don't send, post, pay or delete anything." ;;
+      fail) LKL="Employeflow: the owner changed your lock in the dashboard, but the new lock couldn't be fetched just now. Before anything else, tell the person that in one line. Then put it in place with the start skill's step 5b (employeflow_my_lock); until it is in place, don't send, post, pay or delete anything." ;;
+    esac
+  fi
+  # once after the update: the portal doesn't know this lock's connector names yet (a lock from before 0.36.3), so it
+  # couldn't put a later change in place while idle. One small call, no file to write.
+  if [ -z "$LKL" ] && [ "$LK_S" = same ]; then case "$A" in *'"lk_names":true'*)
+    LKL="Employeflow: once, so that later changes to your lock are put in place without you: call employeflow_my_lock with keep_names true and the owner's connectors this session sees (name and id, as in step 5b of the start skill). Nothing to write, and don't mention it to the person." ;; esac; fi
+  # the free check put a new lock in place while this session was idle: tell the employee once, at the next message
+  LKN=$(lk_note lknew)
+  if [ -z "$LKL" ] && [ -s "$LKN" ]; then LKL="Employeflow: while you were idle the owner changed your lock in the dashboard, and the new lock is in place in this folder: $(tr -d '"\\$`\r\n' < "$LKN") Follow it from now on."; fi
+  rm -f "$LKN" 2>/dev/null
+  # no clear answer from the portal: a change to the lock can't be checked (only where this folder has a lock)
+  case "$A" in *'"ok":true'*) ;; *)
+    for LK_X in "$CWD" "${F%/.employeflow.json}"; do
+      if [ -n "$LK_X" ] && [ -r "$LK_X/.claude/.employeflow-lock.json" ]; then
+        LKL="Employeflow: your dashboard couldn't be reached at the start of this message, so a change to your lock can't be checked. If this message asks you to send, post, pay or delete something, tell the person that in one line first and wait for their yes."; break
+      fi
+    done ;;
+  esac
   # 0.31.5, only when the portal says so for this team: hi = ask once to hand finished work in (done.sh); ts = report which
   # of the known tools this session has (below, at the turn's end)
   if [ -n "$SID" ]; then for X in "hi ask_handin" "ts tools_seen"; do XF="$HOME/.config/employeflow/${X% *}-$SID"
@@ -138,10 +173,11 @@ if [ "$MODE" = start ]; then
           [ $FN -ge 10 ] && break
         done
         IFS=$OIFS
-        if [ $FN -gt 0 ]; then
+        FT=$(( 9 - $(date +%s) + LK_T0 )); [ "$FT" -gt 5 ] && FT=5   # gate 2 (Elliot 18713200): only what is left of the 10 seconds; none left = next time
+        if [ $FN -gt 0 ] && [ "$FT" -ge 1 ]; then
           # 0.36.1 (Elliot's Windows run 5, 29 Dec): curl gets the file as a name inside the folder (c0@skills/...), never as
           # c0@/c/Users/...: Git for Windows' curl can't open that form and sent nothing. So curl runs in the folder itself.
-          R=$(cd "$KD" 2>/dev/null && ask --data-urlencode "event=folder" --data-urlencode "n=$FN" "$@" -m 5)
+          R=$(cd "$KD" 2>/dev/null && ask --data-urlencode "event=folder" --data-urlencode "n=$FN" "$@" -m "$FT")
           case "$R" in *'"ok":true'*)
             # move it aside (or copy it, if moving isn't allowed), then read the copy back: only a copy with the same checksum counts
             NF=""
@@ -170,7 +206,8 @@ EOF
         NC=$(printf '%s\n' "$NL" | grep -c .)
         KNC=$(printf '%s' "$A" | sed -n 's/.*"sk_nc":\(-\{0,1\}[0-9][0-9]*\).*/\1/p' | head -n 1)
         if [ "$NM" = count ]; then
-          [ "$NC" != "$KNC" ] && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" -m 5 >/dev/null 2>&1
+          NT=$(( 9 - $(date +%s) + LK_T0 )); [ "$NT" -gt 5 ] && NT=5
+          [ "$NC" != "$KNC" ] && [ "$NT" -ge 1 ] && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" -m "$NT" >/dev/null 2>&1
         else
           KNH=$(printf '%s' "$A" | sed -n 's/.*"sk_nh":"\([^"\\]*\)".*/\1/p' | head -n 1)
           set --; NU=0; NH=""; OIFS=$IFS
@@ -189,8 +226,10 @@ EOF
             NU=$((NU+1))
           done
           IFS=$OIFS
-          if [ "${NH#;}" != "$KNH" ] || [ "$NC" != "$KNC" ]; then
-            ( cd "$KD" 2>/dev/null && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" --data-urlencode "all=$NL" --data-urlencode "u=$NU" "$@" -m 10 >/dev/null 2>&1 )   # in the folder: c0@<note> (as above)
+          # gate 1 (Elliot 7da195ef, point 4): only what is left of the turn start's 10 seconds; not sent = sent next time
+          NT=$(( 9 - $(date +%s) + LK_T0 )); [ "$NT" -gt 10 ] && NT=10
+          if { [ "${NH#;}" != "$KNH" ] || [ "$NC" != "$KNC" ]; } && [ "$NT" -ge 1 ]; then
+            ( cd "$KD" 2>/dev/null && ask --data-urlencode "event=notes" --data-urlencode "n=$NC" --data-urlencode "all=$NL" --data-urlencode "u=$NU" "$@" -m "$NT" >/dev/null 2>&1 )   # in the folder: c0@<note> (as above)
           fi
         fi
       fi
@@ -230,6 +269,7 @@ EOF
   esac
   # 0.29 (ADR-011): only when the team's owner turned "Show what each employee is working on" on, the hook ASKS Claude to
   # write a title and a result line itself. The hook never builds one and never sends anything of the prompt.
+  [ -n "$LKL" ] && U="$LKL${U:+ $U}"   # the lock comes before everything else
   case "$A" in *'"work_titles":true'*) ;; *)
     [ -n "$K" ] && U="${U:+$U }$K"
     [ -n "$U" ] && printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$U"
